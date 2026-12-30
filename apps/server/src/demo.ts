@@ -213,6 +213,22 @@ export class Demo implements Source {
           this.#botDown ? [{ title: 'Chat bot', dot: '#ff7360', action: { id: 'restart', label: t('action.restart') } }] : [])],
       ]),
 
+      widget('calendar', t('demo.calendar'), '#ffd3a3', 'x', ['w', 'l', 'x'], (['week', 'month', 'agenda'] as const).map((mode): [string, Block] => [mode, {
+        type: 'calendar', mode,
+        events: [[0, '20:15', 'Northern Light S02 E07', '#5fcdf5'], [0, '16:30', 'Dentist', '#8ac1ff'], [1, '18:30', 'Small Kitchen S01 E08', '#5fcdf5'], [3, '', 'Backup to the cellar', '#d3d1ca'], [5, '09:00', 'Lecture', '#c3afff']].map(([days, time, title, color]) => {
+          const day = new Date(Date.now() + Number(days) * 86_400_000).toISOString().slice(0, 10);
+          return { at: time ? `${day}T${time}` : day, title: String(title), color: String(color) };
+        }),
+      }])),
+
+      widget('links', t('demo.links'), '#d3d1ca', 'w', ['w', 'l'], [
+        ['links', { type: 'list', rows: [{ title: 'Router', value: 'router.example', href: 'http://router.example' }, { title: 'Git', value: 'git.example.net', href: 'https://git.example.net' }] }],
+      ]),
+
+      widget('note', t('demo.note'), '#f2dc5a', 'w', ['w', 'l'], [
+        ['note', { type: 'list', note: 'Swap the oldest drive in March.\nAsk Sam about the tunnel.', rows: [] }],
+      ]),
+
       widget('dns', 'Pi-hole', '#ffa098', 's', small, [
         ['today', list((23.7 + wave(8, s / 9)).toFixed(1), '%', t('demo.blocked'), [{ title: t('demo.queries'), value: '48 210' }])],
       ]),

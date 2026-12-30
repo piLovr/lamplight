@@ -3,14 +3,16 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { lookup } from 'node:dns/promises';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isIP } from 'node:net';
+import { connect } from 'node:tls';
 import { pathToFileURL } from 'node:url';
-import type { Attention, ServiceList, Widget } from '@lamplight/schema';
-import type { Connector, Context, Data, Request } from '../../../packages/schema/src/connector.ts';
+import type { Attention, Home, ServiceList, Widget } from '@lamplight/schema';
+import type { Connector, Context, Data, Request, Talk } from '../../../packages/schema/src/connector.ts';
 import { logoUrl } from './catalog.ts';
 import type { Service } from './catalog.ts';
 import type { Store } from './store.ts';
 
-export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
+export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string; redirect?: 'follow' }) => Promise<Response>;
 
 /**
  * Some services, SABnzbd among them, turn down host names they do not know but
@@ -29,31 +31,66 @@ export async function byAddress(url: string, find: (name: string) => Promise<str
 
 const realFetch: Fetch = async (url, init) =>
   // A redirect could carry a key to another host.
-  fetch(await byAddress(url), { ...init, redirect: 'error', signal: AbortSignal.timeout(8000) });
+  fetch(await byAddress(url), { ...init, redirect: init.redirect ?? 'error', signal: AbortSignal.timeout(8000) });
 
 /** What went wrong, in words that are safe to show: never the address or a key. */
 class Problem extends Error {}
 
+export type Dial = (host: string, port: number, certificate?: string) => Promise<Talk>;
+
+/** The certificate is always checked; an address that differs from its name has to name it. */
+const dial: Dial = (host, port, certificate) =>
+  new Promise((resolve, reject) => {
+    const name = certificate || host;
+    const socket = connect({ host, port, ...(isIP(name) ? {} : { servername: name }) });
+    let got = '';
+    let waiting: (() => void) | undefined;
+    let dead = false;
+    const end = () => { dead = true; waiting?.(); reject(new Problem('no answer')); };
+    socket.setEncoding('utf8').setTimeout(8000, () => socket.destroy());
+    socket.on('data', (text) => { got += text; if (got.length > 100_000) socket.destroy(); waiting?.(); });
+    socket.on('error', end).on('close', end);
+    socket.once('secureConnect', () => resolve({
+      say: (line, until) => new Promise((done, fail) => {
+        const look = () => {
+          if (until.test(got)) { waiting = undefined; done(got); got = ''; }
+          else if (dead) fail(new Problem('no answer'));
+        };
+        waiting = look;
+        if (line !== undefined) socket.write(`${line}\r\n`);
+        look();
+      }),
+      close: () => socket.destroy(),
+    }));
+  });
+
 export function context(
-  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(),
+  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(), talk: Dial = dial,
 ): Context {
-  const text = async (path: string, options: Request = {}) => {
+  const ask = async (path: string, options: Request = {}) => {
     const json = options.body !== undefined && typeof options.body !== 'string';
     let res: Response;
     try {
-      res = await request(fields.url!.replace(/\/+$/, '') + path, {
+      // Without a path the address is meant exactly as it was typed.
+      res = await request(path ? fields.url!.replace(/\/+$/, '') + path : fields.url!, {
         method: options.method ?? 'GET',
         headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
         ...(options.body === undefined ? {} : { body: json ? JSON.stringify(options.body) : (options.body as string) }),
+        ...(options.follow && !options.headers ? { redirect: 'follow' as const } : {}),
       });
     } catch {
       throw new Problem('no answer');
     }
     if (!res.ok) throw new Problem(`answered ${res.status}`);
-    return res.text();
+    return res;
   };
+  const text = async (path: string, options?: Request) => (await ask(path, options)).text();
   return {
-    fields, memory, now, text,
+    fields, memory, now, text, talk,
+    bytes: async (path, options) => {
+      const res = await ask(path, options);
+      return { type: res.headers.get('content-type') ?? '', data: new Uint8Array(await res.arrayBuffer()) };
+    },
     json: async (path, options) => {
       const body = await text(path, options);
       try {
@@ -64,6 +101,13 @@ export function context(
     },
     t: (key, params = {}) => ({ ...params, t: `svc.${service}.${key}` }),
   };
+}
+
+/** The address of a service's own page, without anything secret in it. */
+export function page(url: string | undefined): string | undefined {
+  const parsed = URL.parse(url ?? '');
+  if (!parsed || !/^https?:$/.test(parsed.protocol)) return;
+  return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/+$/, '')}`;
 }
 
 const reason = (error: unknown) => (error instanceof Problem ? error.message : 'the answer was not understood');
@@ -107,6 +151,13 @@ interface Cache {
   memory: Record<string, unknown>;
 }
 
+/** The browser asks Lamplight for a cover, never the service. */
+const withPictures = (id: string, view: Data['views'][number]): Data['views'][number] =>
+  view.body.type !== 'covers' ? view : {
+    ...view,
+    body: { ...view.body, items: view.body.items.map((i) => (i.image ? { ...i, image: `/api/image/${id}/${encodeURIComponent(i.image)}` } : i)) },
+  };
+
 export class Connections {
   #store: Store;
   #connectors: Connectors;
@@ -143,7 +194,7 @@ export class Connections {
   list(): ServiceList {
     return {
       available: [...this.#connectors.values()].map(({ service, connector, strings }) => ({
-        id: service.id, name: service.name, logo: logoUrl(service), port: service.port, fields: connector.fields, strings,
+        id: service.id, name: service.name, logo: logoUrl(service), port: service.port, tile: service.kind === 'Tile' || undefined, fields: connector.fields, strings,
       })),
       connected: this.#saved().map((c) => ({ id: c.id, service: c.service, name: c.name, error: this.#cache.get(c.id)?.error, refresh: c.refresh ?? REFRESH.usual })),
     };
@@ -159,7 +210,8 @@ export class Connections {
       if (value) kept[field.id] = value;
       else if (!field.optional) return;
     }
-    if (!/^https?:\/\//i.test(kept.url ?? '') || !URL.canParse(kept.url!)) return;
+    const needsAddress = entry.connector.fields.some((field) => field.id === 'url');
+    if (needsAddress && (!/^https?:\/\//i.test(kept.url ?? '') || !URL.canParse(kept.url!))) return;
     const saved: Saved = { id: randomUUID(), service, name: name.trim() || entry.service.name, sealed: this.#seal(kept) };
     this.#store.set('connections', [...this.#saved(), saved]);
     await this.#poll(saved, Date.now());
@@ -228,8 +280,10 @@ export class Connections {
       const every = saved.refresh ?? age;
       if (now - cache.at > every - Math.min(100, every / 10)) void this.#poll(saved, now);
       const { connector, service } = entry;
+      // An address that is itself the secret, such as a calendar link, stays here.
+      const secret = connector.fields.some((f) => f.id === 'url' && f.secret);
       const base = {
-        id: saved.id, title: saved.name, color: service.color, logo: logoUrl(service), size: connector.size, sizes: connector.sizes,
+        id: saved.id, service: saved.service, open: secret ? undefined : page(this.#open(saved.sealed).url), title: saved.name, color: service.color, logo: logoUrl(service), size: connector.size, sizes: connector.sizes,
       };
       // Old numbers would look current, so a failure replaces them.
       if (cache.error || !cache.data) {
@@ -242,10 +296,54 @@ export class Connections {
       }
       const { alerts = [], active, views, waiting } = cache.data;
       const level = (['error', 'warning', 'info'] as const).find((l) => alerts.some((a) => a.level === l));
-      widgets.push({ ...base, active, views, ...(level ? { level } : {}), ...(waiting ? { waiting } : {}) });
+      widgets.push({ ...base, active, views: views.map((v) => withPictures(saved.id, v)), ...(level ? { level } : {}), ...(waiting ? { waiting } : {}) });
       attention.push(...alerts.map((a) => ({ ...a, id: `${saved.id}~${a.id}`, actions: a.actions ?? [] })));
     }
     return { widgets, attention };
+  }
+
+  /** A cover of the last answer, fetched with the connection's own key. */
+  async image(id: string, ref: string): Promise<{ type: string; data: Uint8Array } | undefined> {
+    const saved = this.#saved().find((c) => c.id === id);
+    const connector = saved && this.#connectors.get(saved.service)?.connector;
+    const offered = this.#cache.get(id)?.data?.views.some(({ body }) => body.type === 'covers' && body.items.some((i) => i.image === ref));
+    if (!saved || !connector?.image || !offered) return;
+    const picture = await connector.image(this.#context(saved, Date.now()), ref).catch(() => undefined);
+    // Never anything a browser would run.
+    return picture && /^image\/(jpeg|png|webp|gif)$/.test(picture.type) ? picture : undefined;
+  }
+
+  #home?: Home;
+
+  #homeService() {
+    const saved = this.#saved().find((c) => this.#connectors.get(c.service)?.connector.home);
+    return saved && { saved, connector: this.#connectors.get(saved.service)!.connector };
+  }
+
+  /** Rooms and switches, asked for when the Home page is open. */
+  async home(): Promise<Home & { connected: boolean; error?: string }> {
+    const found = this.#homeService();
+    this.#home = undefined;
+    if (!found) return { connected: false, rooms: [], scenes: [] };
+    try {
+      this.#home = await found.connector.home!(this.#context(found.saved, Date.now()));
+      return { connected: true, ...this.#home };
+    } catch (error) {
+      return { connected: true, error: reason(error), rooms: [], scenes: [] };
+    }
+  }
+
+  /** Switches something the Home page was offered. */
+  async control(id: string): Promise<'ok' | 'unknown' | 'failed'> {
+    const found = this.#homeService();
+    const offered = this.#home && [...this.#home.scenes.map((s) => s.id), ...this.#home.rooms.flatMap((r) => r.items.filter((i) => i.on !== undefined).map((i) => i.id))];
+    if (!found?.connector.control || !offered?.includes(id)) return 'unknown';
+    try {
+      await found.connector.control(this.#context(found.saved, Date.now()), id);
+    } catch {
+      return 'failed';
+    }
+    return 'ok';
   }
 
   /** `target` is a connection, or one of its alerts. Returns false if it is neither. */

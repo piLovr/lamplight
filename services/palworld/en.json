@@ -3,5 +3,11 @@
   "password": "Admin password",
   "players": "Players",
   "of": "of {max} players, {fps} FPS",
-  "level": "level {level}"
+  "level": "level {level}",
+  "server": "Server",
+  "playing": "playing",
+  "fps": "Server FPS",
+  "days": "In-game days",
+  "upFor": "Running for",
+  "hours": "{count} h"
 }

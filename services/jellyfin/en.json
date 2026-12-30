@@ -2,5 +2,13 @@
   "url": "Address",
   "apiKey": "API key",
   "now": "Now",
-  "watching": "watching"
+  "watching": "watching",
+  "history": "History",
+  "people": "People",
+  "recent": "Recent",
+  "playsToday": "plays today",
+  "online": "of {total} online",
+  "plays": "{count} this week",
+  "hoursAgo": "{count} h ago",
+  "daysAgo": "{count} d ago"
 }

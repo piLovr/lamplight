@@ -5,18 +5,28 @@ import { bitrate, bytes, percent, rate } from '../format.ts';
 import { t } from '../i18n.ts';
 import { Editor } from './Editor.tsx';
 import { Icon } from './Icon.tsx';
-import { Map as LoadMap } from './Map.tsx';
-import { Programs } from './Programs.tsx';
+import { Map as LoadMap, MODES } from './Map.tsx';
+import type { Mode } from './Map.tsx';
 
 const METRICS = ['cpu', 'ram', 'disk', 'net'] as const;
 type Metric = (typeof METRICS)[number];
 const FORMAT: Record<Metric, (n: number) => string> = { cpu: percent, ram: bytes, disk: rate, net: bitrate };
 type By = 'groups' | 'stacks' | 'types';
+type Sort = 'name' | 'status' | Metric;
+
+/** What fills a cell completely; more looks the same. */
+const HOT: Record<Metric, number> = { cpu: 20, ram: 8e9, disk: 50e6, net: 50e6 };
+/** A cell is tinted the more, the higher its value. */
+const heat = (value: number, m: Metric) => (value > 0 ? { background: `color-mix(in srgb, var(--ice) ${(Math.min(1, Math.sqrt(value / HOT[m])) * 36).toFixed(1)}%, transparent)` } : undefined);
+const SHOWN = 15;
 
 const sum = (list: Container[], m: Metric) => list.reduce((total, c) => total + c[m], 0);
 const state = (c: Container) => (c.unhealthy ? 'unhealthy' : c.state);
 
 interface Props {
+  /** The container to start on. */
+  focus?: string;
+  hostName?: string;
   tasks?: Data;
   /** Those with containers can be chosen. */
   machines: Machine[];
@@ -47,22 +57,28 @@ function ActionButton({ c, action, onAction }: { c: Container; action: Container
   );
 }
 
-export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Props) {
+export function Tasks({ focus, hostName, tasks: local, machines, icons, onAction, onChange }: Props) {
   const [host, setHost] = useState('');
   const [by, setBy] = useState<By>('groups');
   const [metric, setMetric] = useState<Metric>('ram');
   const [open, setOpen] = useState(new Set<string>());
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(focus);
   const [editing, setEditing] = useState(false);
   const [checked, setChecked] = useState(new Set<string>());
   const [groupName, setGroupName] = useState('');
   const [dialog, setDialog] = useState<string>();
+  const [mode, setMode] = useState<Mode>('groups');
+  const [sort, setSort] = useState<{ by: Sort; down: boolean }>({ by: 'ram', down: true });
+  const [docker, setDocker] = useState(true);
+  const [allPrograms, setAllPrograms] = useState(false);
 
   const others = machines.filter((m) => m.tasks);
   const tasks = others.find((m) => m.id === host)?.tasks ?? local ?? others[0]?.tasks;
   if (!tasks) return <p className="pn">{t('tasks.none')}</p>;
   const shown = others.find((m) => m.tasks === tasks)?.id ?? '';
-  const hosts = [...(local ? [{ id: '', name: t('tasks.thisHost') }] : []), ...others];
+  const here = hostName ?? t('tasks.thisHost');
+  const hosts = [...(local ? [{ id: '', name: here }] : []), ...others];
+  const machine = hosts.find((h) => h.id === shown)?.name ?? here;
   const all = tasks.containers;
   const groupOf = (c: Container) => (by === 'groups' ? c.group : by === 'stacks' ? c.stack : t(`kind.${c.kind}`));
 
@@ -73,14 +89,38 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
     const k = name ? `g:${name}` : `c:${c.key}`;
     buckets.set(k, [...(buckets.get(k) ?? []), c]);
   }
+  // One comparison for folders, containers and programs.
+  type Sortable = { name: string; status: string } & Record<Metric, number>;
+  const compare = (a: Sortable, b: Sortable) => {
+    const by = sort.by;
+    const d = by === 'name' || by === 'status' ? a[by].localeCompare(b[by]) : a[by] - b[by];
+    return sort.down ? -d : d;
+  };
+  const sortable = (name: string, kids: Container[]): Sortable => ({
+    name, status: state(kids.find((c) => c.unhealthy) ?? kids.find((c) => c.state !== 'running') ?? kids[0]!),
+    cpu: sum(kids, 'cpu'), ram: sum(kids, 'ram'), disk: sum(kids, 'disk'), net: sum(kids, 'net'),
+  });
   const rows = [...buckets]
-    .map(([k, kids]) => ({ k, name: k.slice(2), kids: [...kids].sort((a, b) => b[metric] - a[metric]), single: kids.length === 1 && (by !== 'types' || !groupOf(kids[0]!)) }))
-    .sort((a, b) => sum(b.kids, metric) - sum(a.kids, metric));
+    .map(([k, kids]) => {
+      const single = kids.length === 1 && (by !== 'types' || !groupOf(kids[0]!));
+      const name = single ? kids[0]!.title : k.slice(2);
+      return { k, name, single, kids: [...kids].sort((a, b) => compare(sortable(a.title, [a]), sortable(b.title, [b]))) };
+    })
+    .sort((a, b) => compare(sortable(a.name, a.kids), sortable(b.name, b.kids)));
   const folders = rows.filter((r) => !r.single);
-  const top = [...folders, ...rows.filter((r) => r.single)]
-    .sort((a, b) => sum(b.kids, 'ram') - sum(a.kids, 'ram')).slice(0, 3)
-    .map((r) => `${r.single ? r.kids[0]!.title : r.name} ${bytes(sum(r.kids, 'ram'))}`).join(', ');
-  const current = all.find((c) => c.key === selected) ?? all.find((c) => c.key === rows[0]?.kids[0]?.key);
+  // Programs outside of Docker count like containers, so the picture is the whole machine's.
+  const programs = (tasks.programs ?? []).map((p) => ({
+    key: `p:${p.name}`, title: p.name, count: p.count, cpu: p.cpu, ram: p.ram, disk: p.disk ?? 0, net: 0, known: p.disk !== undefined,
+  }));
+  const top = [...rows.map((r) => ({ name: r.name, ram: sum(r.kids, 'ram') })), ...programs.map((p) => ({ name: p.title, ram: p.ram }))]
+    .sort((a, b) => b.ram - a.ram).slice(0, 3).map((x) => `${x.name} ${bytes(x.ram)}`).join(', ');
+  const total = (m: Metric) => sum(all, m) + (m === 'net' ? 0 : programs.reduce((n, p) => n + p[m], 0));
+  // The programs shown: the first ones in the chosen order, and Docker takes its place among them.
+  const sorted = programs.map((p) => ({ p, v: { name: p.title, status: 'running', cpu: p.cpu, ram: p.ram, disk: p.disk, net: 0 } })).sort((a, b) => compare(a.v, b.v));
+  const listed = editing ? [] : allPrograms ? sorted : sorted.slice(0, SHOWN);
+  const dockerAt = listed.filter((x) => compare(x.v, sortable('Docker', all)) < 0).length;
+  const program = programs.find((p) => p.key === selected);
+  const current = program ? undefined : all.find((c) => c.key === selected) ?? all.find((c) => c.key === rows[0]?.kids[0]?.key);
   const groups = [...new Set(all.map((c) => c.group).filter(Boolean))].sort();
   const picked = all.filter((c) => checked.has(c.key));
   const edited = all.find((c) => c.key === dialog);
@@ -101,16 +141,17 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
       onClick={(e) => e.stopPropagation()} onChange={(e) => setChecked(toggle(checked, keys, e.target.checked))}
     />
   );
-  const cells = (list: Container[]) => METRICS.map((m) => <td key={m} className={`num-col ${m}`}>{FORMAT[m](sum(list, m))}</td>);
+  const cell = (m: Metric, value: number, text = FORMAT[m](value)) => <td key={m} className={`num-col ${m}`} style={heat(value, m)}>{text}</td>;
+  const cells = (list: Container[]) => METRICS.map((m) => cell(m, sum(list, m)));
   const status = (list: Container[]) => {
     const bad = list.find((c) => c.unhealthy) ?? list.find((c) => c.state !== 'running') ?? list[0]!;
     return <td className="st" data-state={state(bad)}>{t(`status.${state(bad)}`)}</td>;
   };
 
-  const row = (c: Container, child: boolean) => (
+  const row = (c: Container, child: number) => (
     <tr key={c.key} data-sel={c.key === current?.key ? '1' : undefined} onClick={() => setSelected(c.key)}>
       <td>
-        <div className={`cell${child ? ' child' : ''}`}>
+        <div className="cell" data-level={child || undefined}>
           {editing && check(c.title, [c.key])}
           <Icon name={c.title} logo={c.logo} mode={icons} />
           <button className="nm el" onClick={() => (editing ? setDialog(c.key) : setSelected(c.key))}>{c.title}</button>
@@ -123,6 +164,73 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
     </tr>
   );
 
+  // Containers sit below "Docker", one step to the right.
+  const level = 1;
+  const containerRows = rows.map((r) =>
+    r.single ? row(r.kids[0]!, level) : (
+      <Fragment key={r.k}>
+        <tr className="folder" onClick={() => setOpen(toggle(open, [r.k], !open.has(r.k)))}>
+          <td>
+            <div className="cell" data-level={level || undefined}>
+              {editing && check(r.name, r.kids.map((c) => c.key))}
+              <button className="nm el" aria-expanded={open.has(r.k)}>{open.has(r.k) ? '▾' : '▸'} {r.name}</button>
+              <span className="mu sm tech">{t('tasks.containers', { count: r.kids.length })}</span>
+            </div>
+          </td>
+          {cells(r.kids)}
+          {status(r.kids)}
+          <td className="act" />
+        </tr>
+        {open.has(r.k) && r.kids.map((c) => row(c, level + 1))}
+      </Fragment>
+    ),
+  );
+  const programRow = ({ p }: (typeof sorted)[number]) => (
+    <tr key={p.key} data-sel={p.key === selected ? '1' : undefined} onClick={() => setSelected(p.key)}>
+      <td>
+        <div className="cell">
+          <button className="nm el">{p.title}</button>
+          {p.count > 1 && <span className="mu sm tech">×{p.count}</span>}
+        </div>
+      </td>
+      {cell('cpu', p.cpu)}
+      {cell('ram', p.ram)}
+      {cell('disk', p.disk, p.known ? rate(p.disk) : '–')}
+      {cell('net', 0, '–')}
+      <td className="st">{t('status.running')}</td>
+      <td className="act" />
+    </tr>
+  );
+  const heading = (by: Sort, label: string, className?: string, sumText?: string) => (
+    <th key={by} className={className} aria-sort={sort.by === by ? (sort.down ? 'descending' : 'ascending') : undefined}>
+      {sumText !== undefined && <strong className="total">{sumText}</strong>}
+      <button className="sort" onClick={() => setSort({ by, down: sort.by === by ? !sort.down : by !== 'name' && by !== 'status' })}>
+        {label}{sort.by === by ? (sort.down ? ' ↓' : ' ↑') : ''}
+      </button>
+    </th>
+  );
+  const chips = <T extends string>(label: string, list: readonly T[], chosen: T, text: (x: T) => string, pick: (x: T) => void) => (
+    <div className="chips" role="group" aria-label={label}>
+      {list.map((x) => <button key={x} className="chip" data-on={chosen === x ? '1' : '0'} aria-pressed={chosen === x} onClick={() => pick(x)}>{text(x)}</button>)}
+    </div>
+  );
+  const facts = current ? [
+    [t('tasks.status'), t(`status.${state(current)}`)],
+    [t('tasks.ram'), bytes(current.ram)],
+    [t('tasks.disk'), rate(current.disk)],
+    [t('tasks.net'), bitrate(current.net)],
+    [t('tasks.port'), current.ports.join(', ') || t('tasks.noStack')],
+    [t('tasks.stack'), current.stack || t('tasks.noStack')],
+    [t('tasks.type'), t(`kind.${current.kind}`)],
+    [t('tasks.image'), current.image],
+    [t('tasks.nameFrom'), t(`from.${current.nameFrom}`)],
+  ] : program ? [
+    [t('tasks.status'), t('status.running')],
+    [t('tasks.cpu'), percent(program.cpu)],
+    [t('tasks.ram'), bytes(program.ram)],
+    [t('tasks.disk'), program.known ? rate(program.disk) : '–'],
+    [t('tasks.processes'), String(program.count)],
+  ] : [];
   return (
     <>
       {hosts.length > 1 && (
@@ -133,26 +241,26 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
         </div>
       )}
       <div>
-        <h1 className="h1">{t('tasks.headline', { used: bytes(sum(all, 'ram')), total: bytes(tasks.memory) })}</h1>
-        <p className="mu lead">{t('tasks.most', { list: top })}</p>
-      </div>
-      <div className="toolbar">
-        <div className="chips" role="group" aria-label={t('tasks.by')}>
-          {(['groups', 'stacks', 'types'] as const).map((x) => (
-            <button key={x} className="chip" data-on={by === x ? '1' : '0'} aria-pressed={by === x} onClick={() => setBy(x)}>{t(`tasks.by.${x}`)}</button>
-          ))}
-        </div>
-        <div className="chips" role="group" aria-label={t('tasks.sort')}>
-          {METRICS.map((m) => (
-            <button key={m} className="chip" data-on={metric === m ? '1' : '0'} aria-pressed={metric === m} onClick={() => setMetric(m)}>{t(`tasks.${m}`)}</button>
-          ))}
-        </div>
+        <h1 className="h1">{machine}</h1>
+        <p className="mu lead">{t('tasks.used', { used: bytes(total('ram')), total: bytes(tasks.memory) })} {t('tasks.most', { list: top })}</p>
       </div>
       <LoadMap
-        groups={rows.map((r) => ({ key: r.k, name: r.single ? r.kids[0]!.title : r.name, kids: r.kids }))}
+        mode={mode}
+        groups={[
+          ...rows.map((r) => ({ key: r.k, name: r.name, kids: r.kids })),
+          ...(programs.length ? [{ key: 'programs', name: t('tasks.outside'), kids: programs }] : []),
+        ]}
         value={(c) => c[metric]} format={FORMAT[metric]} metric={t(`tasks.${metric}`)}
-        selected={current?.key} onSelect={setSelected}
-      />
+        selected={program?.key ?? current?.key} onSelect={setSelected}
+      >
+        <div className="toolbar">
+          <div className="chips">
+            {chips(t('tasks.by'), ['groups', 'stacks', 'types'] as const, by, (x) => t(`tasks.by.${x}`), setBy)}
+            {chips(t('tasks.view'), MODES, mode, (x) => t(`tasks.view.${x}`), setMode)}
+          </div>
+          {chips(t('tasks.show'), METRICS, metric, (x) => t(`tasks.${x}`), setMetric)}
+        </div>
+      </LoadMap>
       <div className="split">
         <section className="pn list">
           <div className="chips end">
@@ -185,38 +293,37 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
           <table>
             <thead>
               <tr>
-                <th>{t('tasks.name')}</th>
-                {METRICS.map((m) => (
-                  <th key={m} className={`num-col ${m}`} aria-sort={metric === m ? 'descending' : undefined}>
-                    {t(`tasks.${m}`)}{metric === m ? ' ↓' : ''}
-                  </th>
-                ))}
-                <th className="st">{t('tasks.status')}</th>
+                {heading('name', t('tasks.name'))}
+                {METRICS.map((m) => heading(m, t(`tasks.${m}`), `num-col ${m}`,
+                  m === 'ram' ? percent((total('ram') / tasks.memory) * 100) : FORMAT[m](total(m))))}
+                {heading('status', t('tasks.status'), 'st')}
                 <th className="act">{t('tasks.action')}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) =>
-                r.single ? row(r.kids[0]!, false) : (
-                  <Fragment key={r.k}>
-                    <tr className="folder" onClick={() => setOpen(toggle(open, [r.k], !open.has(r.k)))}>
+              <>
+                  {listed.slice(0, dockerAt).map(programRow)}
+                  {all.length > 0 && (
+                    <tr className="folder" onClick={() => setDocker(!docker)}>
                       <td>
                         <div className="cell">
-                          {editing && check(r.name, r.kids.map((c) => c.key))}
-                          <button className="nm el" aria-expanded={open.has(r.k)}>{open.has(r.k) ? '▾' : '▸'} {r.name}</button>
-                          <span className="mu sm tech">{t('tasks.containers', { count: r.kids.length })}</span>
+                          <button className="nm el" aria-expanded={docker || editing}>{docker || editing ? '▾' : '▸'} Docker</button>
+                          <span className="mu sm tech">{t('tasks.containers', { count: all.length })}</span>
                         </div>
                       </td>
-                      {cells(r.kids)}
-                      {status(r.kids)}
+                      {cells(all)}
+                      {status(all)}
                       <td className="act" />
                     </tr>
-                    {open.has(r.k) && r.kids.map((c) => row(c, true))}
-                  </Fragment>
-                ),
-              )}
+                  )}
+                  {(docker || editing) && containerRows}
+                  {listed.slice(dockerAt).map(programRow)}
+              </>
             </tbody>
           </table>
+          {!editing && programs.length > SHOWN && (
+            <button className="b s" onClick={() => setAllPrograms(!allPrograms)}>{t(allPrograms ? 'tasks.fewer' : 'tasks.more', { count: programs.length })}</button>
+          )}
         </section>
         {current && (
           <aside className="pn detail">
@@ -235,17 +342,7 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
               />
             </svg>
             <dl>
-              {[
-                [t('tasks.status'), t(`status.${state(current)}`)],
-                [t('tasks.ram'), bytes(current.ram)],
-                [t('tasks.disk'), rate(current.disk)],
-                [t('tasks.net'), bitrate(current.net)],
-                [t('tasks.port'), current.ports.join(', ') || t('tasks.noStack')],
-                [t('tasks.stack'), current.stack || t('tasks.noStack')],
-                [t('tasks.type'), t(`kind.${current.kind}`)],
-                [t('tasks.image'), current.image],
-                [t('tasks.nameFrom'), t(`from.${current.nameFrom}`)],
-              ].map(([k, v]) => (
+              {facts.map(([k, v]) => (
                 <div key={k}><dt className="mu">{k}</dt><dd>{v}</dd></div>
               ))}
             </dl>
@@ -256,8 +353,20 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
             </div>
           </aside>
         )}
+        {program && (
+          <aside className="pn detail">
+            <div>
+              <h2 className="h2">{program.title}</h2>
+              <div className="mu sm">{t('tasks.outside')}</div>
+            </div>
+            <dl>
+              {facts.map(([k, v]) => (
+                <div key={k}><dt className="mu">{k}</dt><dd>{v}</dd></div>
+              ))}
+            </dl>
+          </aside>
+        )}
       </div>
-      {tasks.programs && <Programs programs={tasks.programs} metric={metric} />}
       {edited && <Editor key={edited.key} container={edited} library={tasks.library} groups={groups} icons={icons} onSave={onChange} onClose={() => setDialog(undefined)} />}
     </>
   );

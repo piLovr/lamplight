@@ -16,7 +16,41 @@
       "entity_id": "lock.door",
       "state": "locked",
       "attributes": {}
+    },
+    {
+      "entity_id": "sensor.kitchen",
+      "state": "20.1",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    {
+      "entity_id": "cover.garage",
+      "state": "closed",
+      "attributes": {
+        "device_class": "garage"
+      }
+    },
+    {
+      "entity_id": "scene.film",
+      "state": "2026-01-01",
+      "attributes": {
+        "friendly_name": "Film"
+      }
     }
   ],
-  "/api/services/homeassistant/toggle": []
+  "/api/services/homeassistant/toggle": [],
+  "/api/template": [
+    [
+      "Kitchen",
+      [
+        "light.kitchen",
+        "lock.door",
+        "sensor.kitchen",
+        "cover.garage"
+      ]
+    ]
+  ],
+  "/api/services/scene/turn_on": []
 }

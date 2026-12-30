@@ -2,6 +2,7 @@ import type { Storage as Data } from '@lamplight/schema';
 import { useState } from 'react';
 import { api } from '../api.ts';
 import { rate } from '../format.ts';
+import { driveSize, PLANS } from '../raid.ts';
 import { t } from '../i18n.ts';
 import { usePoll } from '../usePoll.ts';
 
@@ -10,6 +11,82 @@ const time = (at: number, days: boolean) =>
 const size = (n: number) => (n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : `${(n / 1e9).toFixed(0)} GB`);
 
 type Disk = Data['disks'][number];
+
+/** What one more drive would give, for the largest array of spinning drives. */
+function Another({ volumes }: { volumes: Data['volumes'] }) {
+  const [plan, setPlan] = useState(1);
+  const array = volumes.filter((v) => v.raid && v.disks.some((d) => d.rotational)).sort((a, b) => b.total - a.total)[0];
+  const one = array && driveSize(array.total, array.raid!.level, array.raid!.total);
+  if (!one) return null;
+  const { drives, data } = PLANS[plan]!;
+  return (
+    <section className="pn">
+      <h2 className="h2">{t('storage.another')}</h2>
+      <div className="chips">
+        {PLANS.map((p, i) => (
+          <button key={i} className="chip" data-on={plan === i ? '1' : '0'} aria-pressed={plan === i} onClick={() => setPlan(i)}>
+            {t('storage.plan', { drives: p.drives, level: p.level })}
+          </button>
+        ))}
+      </div>
+      <p><strong className="mid">{size(data * one)}</strong> {t('storage.canUse')}, <strong className="mid">{size((drives - data) * one)}</strong> {t('storage.protection')}</p>
+      <div className="fill"><i style={{ width: `${(data / drives) * 100}%` }} /></div>
+      <p className="mu sm">{t('storage.assumes', { size: size(one) })}</p>
+    </section>
+  );
+}
+
+/** Every wake-up and stretch of activity, newest first. */
+function History({ disks, days }: { disks: Disk[]; days: boolean }) {
+  const [what, setWhat] = useState<'wakes' | 'all'>('wakes');
+  const [drive, setDrive] = useState('');
+  const [who, setWho] = useState('');
+  const [all, setAll] = useState(false);
+  const entries = disks.flatMap((d) => [
+    ...d.wakes.map((w) => ({ disk: d.name, at: w.at, who: w.who, why: t('storage.wokeIt'), path: w.causes[0]?.path ?? '', seconds: 0, wake: true })),
+    ...d.busy.map((b) => ({ disk: d.name, at: b.from, who: b.who, why: t('storage.wasBusy'), path: '', seconds: b.to - b.from, wake: false })),
+  ]);
+  const ofKind = entries.filter((e) => what === 'all' || e.wake);
+  const names = [...new Set(ofKind.map((e) => e.who))].sort();
+  const rows = ofKind.filter((e) => (!drive || e.disk === drive) && (!who || e.who === who)).sort((a, b) => b.at - a.at);
+  const choice = (label: string, on: boolean, pick: () => void) => (
+    <button key={label} className="chip" data-on={on ? '1' : '0'} aria-pressed={on} onClick={pick}>{label}</button>
+  );
+  return (
+    <section className="pn history">
+      <h2 className="h2">{t('storage.history')}</h2>
+      <div className="chips">
+        {choice(t('storage.wakeUps'), what === 'wakes', () => setWhat('wakes'))}
+        {choice(t('storage.allActivity'), what === 'all', () => setWhat('all'))}
+        <select className="fld" aria-label={t('storage.drive')} value={drive} onChange={(e) => setDrive(e.target.value)}>
+          <option value="">{t('storage.everyDrive')}</option>
+          {disks.map((d) => <option key={d.name}>{d.name}</option>)}
+        </select>
+        <select className="fld" aria-label={t('storage.who')} value={who} onChange={(e) => setWho(e.target.value)}>
+          <option value="">{t('storage.everyone')}</option>
+          {names.map((n) => <option key={n}>{n}</option>)}
+        </select>
+      </div>
+      {!rows.length && <p className="mu">{t('storage.noWakes')}</p>}
+      {rows.length > 0 && (
+        <div className="scroll">
+          <table>
+            <thead><tr><th>{t('storage.time')}</th><th>{t('storage.who')}</th><th>{t('storage.what')}</th><th>{t('storage.path')}</th><th>{t('storage.drive')}</th><th>{t('storage.for')}</th></tr></thead>
+            <tbody>
+              {rows.slice(0, all ? 500 : 12).map((e) => (
+                <tr key={`${e.disk}-${e.at}-${e.wake}`}>
+                  <td>{time(e.at, days)}</td><td><strong>{e.who}</strong></td><td>{e.why}</td><td className="mu">{e.path || '–'}</td><td>{e.disk}</td>
+                  <td>{e.seconds ? `${Math.round(e.seconds / 60)} min` : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > 12 && <button className="b s" onClick={() => setAll(!all)}>{t(all ? 'tasks.fewer' : 'storage.showAll', { count: rows.length })}</button>}
+    </section>
+  );
+}
 
 export function Storage() {
   const [range, setRange] = useState<'24h' | '7d'>('24h');
@@ -113,6 +190,8 @@ export function Storage() {
         </div>
       )}
 
+      <Another volumes={data.volumes} />
+
       <div className="cards">
         <section className="pn">
           <h2 className="h2">{t('storage.whoWakes')}</h2>
@@ -135,6 +214,8 @@ export function Storage() {
           ))}
         </section>
       </div>
+
+      <History disks={data.disks} days={range === '7d'} />
     </>
   );
 }

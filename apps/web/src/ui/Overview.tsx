@@ -1,17 +1,26 @@
-import type { Layout, Settings, Size, State } from '@lamplight/schema';
+import type { ContainerAction, Layout, Look, Settings, Size, State, Widget } from '@lamplight/schema';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { columns, DIM, GAP, layoutFor, move, resize, ROW, solve } from '../grid.ts';
+import { columns, dragged, GAP, layoutFor, move, resize, ROW, solve } from '../grid.ts';
 import type { Sizes } from '../grid.ts';
 import { say, t } from '../i18n.ts';
+import type { Changes } from '../api.ts';
+import { address, behind } from '../target.ts';
+import { Editor } from './Editor.tsx';
 import { AttentionCards, headline, LEVEL_COLOR, useAttention } from './Attention.tsx';
 import { WidgetCard } from './WidgetCard.tsx';
+import { WidgetSettings } from './WidgetSettings.tsx';
+import { shown as instances } from '../widgets.ts';
 
 interface Props {
   state: State;
   settings: Settings;
   onChange: (settings: Settings) => void;
   onAction: (target: string, action: string) => void;
+  icons: Look['icons'];
+  onContainer: (id: string, action: ContainerAction) => void;
+  onShow: (key: string) => void;
+  onOverride: (changes: Changes) => void;
 }
 
 /** Follows the pointer until it is released. */
@@ -27,7 +36,24 @@ function track(onMove: (e: PointerEvent) => void, onEnd: () => void) {
   window.addEventListener('pointercancel', end);
 }
 
-export function Overview({ state, settings, onChange, onAction }: Props) {
+export function Overview({ state, settings, onChange, onAction, icons, onContainer, onShow, onOverride }: Props) {
+  const [edited, setEdited] = useState<string>();
+  const containers = state.tasks?.containers ?? [];
+  const editing_ = containers.find((c) => c.key === edited);
+  const [configured, setConfigured] = useState<string>();
+  const menuItems = (w: Widget) => {
+    const c = behind(w, containers);
+    const url = address(w.open, location.hostname);
+    const act = (action: ContainerAction, confirm = false) => ({ label: t(`action.${action}`), confirm, run: () => onContainer(c!.id, action) });
+    return [
+      ...(url ? [{ label: t('widget.open'), detail: new URL(url).host, run: () => void window.open(url, '_blank', 'noopener') }] : []),
+      ...(c ? [
+        ...(c.state === 'running' ? [act('restart'), act('stop', true)] : [act('start')]),
+        { label: t('widget.show'), run: () => onShow(c.key) },
+        { label: t('tasks.editOne'), run: () => setEdited(c.key) },
+      ] : []),
+    ];
+  };
   const { look } = settings;
   const [width, setWidth] = useState(0);
   const [editing, setEditing] = useState(false);
@@ -46,11 +72,12 @@ export function Overview({ state, settings, onChange, onAction }: Props) {
   }, []);
 
   const cols = columns(width);
-  const widgets = state.widgets.filter((w) => !settings.hidden.includes(w.id));
-  const hidden = state.widgets.filter((w) => settings.hidden.includes(w.id));
+  const all = instances(state.widgets, settings);
+  const widgets = all.filter((w) => !settings.hidden.includes(w.id));
+  const hidden = all.filter((w) => settings.hidden.includes(w.id));
   const ids = widgets.map((w) => w.id);
   const keep = look.gaps === 'keep';
-  const sizes: Sizes = Object.fromEntries(state.widgets.map((w) => [w.id, settings.sizes[w.id] ?? w.size]));
+  const sizes: Sizes = Object.fromEntries(all.map((w) => [w.id, settings.sizes[w.id] ?? w.size]));
   const base = layoutFor(settings.layouts, ids, sizes, cols, keep);
 
   // "Grow" shows a wider widget while it has news, without changing what is saved.
@@ -111,14 +138,12 @@ export function Overview({ state, settings, onChange, onAction }: Props) {
     if (e.button) return;
     e.preventDefault();
     e.stopPropagation();
-    const start = pos[id]!;
     const { clientX, clientY } = e;
-    let last = sizes[id]!;
+    const first = sizes[id]!;
+    let last = first;
     remember();
     track((ev) => {
-      const w = start.w + (ev.clientX - clientX) / (cell + GAP);
-      const h = start.h + (ev.clientY - clientY) / (ROW + GAP);
-      const best = [...allowed].sort((a, b) => Math.hypot(DIM[a][0] - w, DIM[a][1] - h) - Math.hypot(DIM[b][0] - w, DIM[b][1] - h))[0]!;
+      const best = dragged(first, allowed, cols, ev.clientX - clientX, ev.clientY - clientY, cell + GAP, ROW + GAP);
       if (best === last) return;
       last = best;
       const next = resize(base, sizes, id, best, cols, keep);
@@ -144,10 +169,10 @@ export function Overview({ state, settings, onChange, onAction }: Props) {
           {editing && (
             <>
               <button className="b" onClick={undo} disabled={!history.length}>{t('edit.undo')}</button>
-              <button className="b" onClick={() => { remember(); onChange({ ...settings, layouts: {}, sizes: {}, hidden: [] }); }}>{t('edit.reset')}</button>
+              <button className="b" onClick={() => { remember(); onChange({ ...settings, layouts: {}, sizes: {}, hidden: [], widgets: {}, copies: [] }); }}>{t('edit.reset')}</button>
             </>
           )}
-          {widgets.length + hidden.length > 0 && (
+          {all.length > 0 && (
             <button className="b" onClick={() => setEditing(!editing)}>{t(editing ? 'edit.done' : 'edit.arrange')}</button>
           )}
         </div>
@@ -167,8 +192,14 @@ export function Overview({ state, settings, onChange, onAction }: Props) {
         </div>
       )}
 
-      {!state.widgets.length && <p className="pn">{t('overview.empty')}</p>}
+      {!all.length && <p className="pn">{t('overview.empty')}</p>}
+      {all.filter((w) => w.id === configured).map((w) => (
+        <WidgetSettings key={w.id} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onClose={() => setConfigured(undefined)} />
+      ))}
 
+      {editing_ && (
+        <Editor key={editing_.key} container={editing_} library={state.tasks!.library} groups={[...new Set(containers.map((c) => c.group).filter(Boolean))].sort()} icons={icons} onSave={onOverride} onClose={() => setEdited(undefined)} />
+      )}
       <section ref={grid} aria-label={t('overview.widgets')} className="grid" style={{ height: Math.max(0, rows * (ROW + GAP) - GAP) }}>
         {drag && pos[drag.id] && <div className="slot" style={px(pos[drag.id]!)} />}
         {width > 0 && widgets.map((w) => {
@@ -176,9 +207,12 @@ export function Overview({ state, settings, onChange, onAction }: Props) {
           const dragged = drag?.id === w.id;
           return (
             <WidgetCard
-              key={w.id} widget={w} look={look} size={shown.sizes[w.id]!} cols={cols} editing={editing} dragging={dragged}
+              key={w.id} widget={w} menuItems={menuItems(w)} look={look} size={shown.sizes[w.id]!} cols={cols} editing={editing} dragging={dragged}
               style={{ ...px(p), ...(dragged ? { left: drag.x, top: drag.y } : {}) }}
-              onAction={(action) => onAction(w.id, action)}
+              onAction={(action) => onAction(w.source, action)}
+              url={address(w.open, location.hostname)} onSettings={() => setConfigured(w.id)} onShowContainer={onShow}
+              filter={settings.widgets?.[w.id]?.filter ?? ''}
+              onFilter={(filter) => onChange({ ...settings, widgets: { ...settings.widgets, [w.id]: { ...settings.widgets?.[w.id], filter } } })}
               onDrag={startDrag(w.id)} onResizeDrag={startResize(w.id, w.sizes)}
               onNudge={(dx, dy) => { remember(); onChange(withLayout(move(base, sizes, w.id, p.x + dx, p.y + dy, cols))); }}
               onResize={(size) => setSize(w.id, size)} onRemove={() => remove(w.id)}

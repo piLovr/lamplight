@@ -1,4 +1,4 @@
-import type { ContainerAction, Monitor, Override, ServiceList, Settings, State, Storage, Uptime } from '@lamplight/schema';
+import type { ContainerAction, HomeState, Monitor, Override, ServiceList, Settings, State, Storage, Uptime } from '@lamplight/schema';
 
 /** `null` returns a field to automatic. */
 export type Changes = Record<string, { [K in keyof Override]?: string | null }>;
@@ -44,8 +44,12 @@ export const api = {
   addMonitor: (monitor: Omit<Monitor, 'id'>) => call('POST', '/api/monitors', monitor),
   removeMonitor: (id: string) => call('DELETE', `/api/monitors/${encodeURIComponent(id)}`),
   machineCode: () => call<{ code: string; minutes: number }>('POST', '/api/machines/code'),
+  renameMachine: (id: string, name: string) => call('PUT', `/api/machines/${encodeURIComponent(id)}`, { name }),
   removeMachine: (id: string) => call('DELETE', `/api/machines/${encodeURIComponent(id)}`),
   setRefresh: (id: string, refresh: number) => call('PUT', `/api/connections/${encodeURIComponent(id)}`, { refresh }),
+  home: () => call<HomeState>('GET', '/api/home'),
+  control: (id: string) => call('POST', `/api/home/${encodeURIComponent(id)}`),
+  hideHome: (hidden: string[]) => call('PUT', '/api/home/hidden', { hidden }),
   services: () => call<ServiceList>('GET', '/api/services'),
   connect: (service: string, name: string, fields: Record<string, string>) =>
     call<{ id: string; error?: string }>('POST', '/api/connections', { service, name, fields }),

@@ -8,7 +8,7 @@ const auth = (token?: string): { headers: Record<string, string> } => ({ headers
 export const connector: Connector = {
   fields: [{ id: 'url' }, { id: 'token', secret: true, optional: true }],
   size: 'w',
-  sizes: ['s', 'w', 'l'],
+  sizes: ['s', 'w', 'l', 'x'],
   async poll({ json, fields }) {
     const app = await json('/.well-known/lamplight.json', auth(fields.token));
     if (app.lamplight !== 1) throw new Error('not a Lamplight answer');

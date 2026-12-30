@@ -16,5 +16,5 @@ export async function poll(testUrl: string, fields: Record<string, string>) {
     return new Response(typeof answer === 'string' ? answer : JSON.stringify(answer));
   };
   const ctx = context('test', fields, {}, request, Date.parse('2026-12-30T12:00:00Z'));
-  return { data: await connector.poll(ctx), act: (action: string) => connector.act!(ctx, action), asked };
+  return { context: ctx, connector, data: await connector.poll(ctx), act: (action: string) => connector.act!(ctx, action), asked };
 }

@@ -3,11 +3,12 @@ import type { Connector } from '../../packages/schema/src/connector.ts';
 export const connector: Connector = {
   fields: [{ id: 'url' }, { id: 'apiKey', secret: true }],
   size: 'w',
-  sizes: ['s', 'w', 'l'],
+  sizes: ['s', 'w', 'l', 'x'],
   async poll({ json, fields, t }) {
     const key = encodeURIComponent(fields.apiKey!);
     const { queue } = await json(`/api?mode=queue&output=json&apikey=${key}`);
     const paused = queue.paused === true;
+    const done: any[] = await json(`/api?mode=history&limit=10&output=json&apikey=${key}`).then((a) => a.history?.slots ?? []).catch(() => []);
     return {
       active: !paused && queue.slots.length > 0,
       views: [{
@@ -17,6 +18,12 @@ export const connector: Connector = {
           sub: paused ? t('paused') : t('left', { count: queue.noofslots }),
           action: { id: paused ? 'resume' : 'pause', label: t(paused ? 'resume' : 'pause') },
           rows: queue.slots.map((s: any) => ({ title: s.filename, value: s.sizeleft, progress: Number(s.percentage) / 100 })),
+        },
+      }, {
+        id: 'done', label: t('done'),
+        body: {
+          type: 'list', number: String(done.length), sub: t('lately'),
+          rows: done.map((s) => ({ title: String(s.name), value: String(s.size ?? ''), ...(s.status === 'Failed' ? { detail: t('failed'), dot: '#ff7360' } : {}) })),
         },
       }],
     };

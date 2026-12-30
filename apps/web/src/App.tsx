@@ -2,7 +2,10 @@ import type { Settings, State } from '@lamplight/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, live } from './api.ts';
 import { addStrings, t } from './i18n.ts';
+import { AddService } from './ui/AddService.tsx';
+import { shown } from './widgets.ts';
 import { Customize } from './ui/Customize.tsx';
+import { Home } from './ui/Home.tsx';
 import { Header, PAGES } from './ui/Header.tsx';
 import type { Page } from './ui/Header.tsx';
 import { Login } from './ui/Login.tsx';
@@ -40,6 +43,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [failed, setFailed] = useState(false);
   const [page, setPage] = useState(pageFromHash);
   const [customize, setCustomize] = useState(false);
+  const [adding, setAdding] = useState(false);
+  /** The container Tasks should open on. */
+  const [focus, setFocus] = useState<string>();
   const saveTimer = useRef<number>(undefined);
   const pending = useRef<Settings>(undefined);
 
@@ -83,6 +89,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     await request.catch(() => setFailed(true));
   }, []);
 
+  const show = useCallback((key: string) => {
+    setFocus(key);
+    location.hash = 'tasks';
+  }, []);
+
   const look = settings?.look;
   useEffect(() => {
     if (look) document.documentElement.dataset.theme = look.theme;
@@ -99,7 +110,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       <div className="page">
         <Header
           page={page}
+          containers={state?.tasks?.containers ?? []}
+          onShow={show}
+          onContainer={(id, action) => run(api.container(id, action))}
           onCustomize={() => setCustomize(true)}
+          onAdd={() => setAdding(true)}
           onLogout={async () => {
             await flush();
             await api.logout().catch(() => {});
@@ -110,23 +125,31 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           {!connected && <p role="status" className="notice">{t('error.offline')}</p>}
           {failed && <p role="alert" className="notice">{t('error.failed')}</p>}
           {page === 'tasks' ? (
-            state && <Tasks tasks={state.tasks} machines={state.machines ?? []} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
+            state && <Tasks focus={focus} hostName={state.hostName} tasks={state.tasks} machines={state.machines ?? []} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
           ) : page === 'storage' ? (
             <Storage />
           ) : page === 'uptime' ? (
             <Uptime containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} />
           ) : page === 'services' ? (
-            <Services containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} />
-          ) : page !== 'overview' ? (
-            <>
-              <h1 className="h1">{t(`nav.${page}`)}</h1>
-              <p className="mu">{t('nav.later')}</p>
-            </>
+            <Services containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} hostName={state?.hostName} />
+          ) : page === 'home' ? (
+            <Home />
           ) : (
-            state && <Overview state={state} settings={settings} onChange={save} onAction={act} />
+            state && <Overview
+              state={state} settings={settings} onChange={save} onAction={act} icons={look.icons} onShow={show}
+              onContainer={(id, action) => run(api.container(id, action))} onOverride={(c) => run(api.override(c))}
+            />
           )}
         </main>
       </div>
+      {adding && (
+        <AddService
+          containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []}
+          removed={shown(state?.widgets ?? [], settings).filter((w) => settings.hidden.includes(w.id))}
+          onRestore={(id) => save({ ...settings, hidden: settings.hidden.filter((h) => h !== id) })}
+          onClose={() => setAdding(false)}
+        />
+      )}
       {customize && <Customize settings={settings} onChange={save} onClose={() => setCustomize(false)} />}
     </div>
   );

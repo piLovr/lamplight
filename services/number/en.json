@@ -1,0 +1,7 @@
+{
+  "url": "Address that answers with JSON",
+  "path": "Where the value is, for example requests.today",
+  "unit": "Unit",
+  "token": "Token",
+  "value": "Value"
+}

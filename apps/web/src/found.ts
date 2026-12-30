@@ -36,7 +36,7 @@ export function found(places: Place[], list: ServiceList): Found[] {
   const taken = new Map<string, number>();
   for (const c of list.connected) taken.set(c.service, (taken.get(c.service) ?? 0) + 1);
   return places.flatMap((place) => place.containers.flatMap((c) => {
-    const service = list.available.find((s) => s.id === c.known && s.fields.some((f) => f.id === 'url'));
+    const service = list.available.find((s) => s.id === c.known && s.fields.some((f) => f.id === 'url' || f.id === 'host'));
     if (!service || c.state !== 'running') return [];
     const already = taken.get(service.id) ?? 0;
     if (already) {
@@ -45,7 +45,7 @@ export function found(places: Place[], list: ServiceList): Found[] {
     }
     const port = likelyPort(c, service.port);
     const name = place.name ? `${c.title} (${place.name})` : c.title;
-    return [{ key: c.key, service: service.id, name, address: port && place.address ? `http://${place.address}:${port}` : '' }];
+    return [{ key: c.key, service: service.id, name, address: !port || !place.address ? '' : service.fields.some((f) => f.id === 'host') ? place.address : `http://${place.address}:${port}` }];
   }));
 }
 

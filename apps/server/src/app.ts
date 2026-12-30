@@ -1,4 +1,6 @@
 import { createReadStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { demoHome as pretendHome } from './demo-home.ts';
+import type { HomeState } from '@lamplight/schema';
 import { join } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fastifyCookie from '@fastify/cookie';
@@ -10,6 +12,7 @@ import { DEFAULT_LOOK } from '@lamplight/schema';
 import type { AgentReport, ContainerAction, Monitor, Settings, StorageReport } from '@lamplight/schema';
 import { Auth, MIN_PASSWORD, SESSION_DAYS } from './auth.ts';
 import { loadCatalog } from './catalog.ts';
+import { hostWidget, uptimeWidget } from './host.ts';
 import { Connections, loadConnectors, secretKey } from './connections.ts';
 import type { DemoContainers } from './demo-containers.ts';
 import { demoStorage, demoUptime } from './demo-history.ts';
@@ -50,7 +53,7 @@ const layout = {
   },
 };
 const look = {
-  theme: pick('dark', 'light'), surface: pick('solid', 'glass'), wallpaper: pick('none', 'ridge', 'tide', 'shapes'),
+  theme: pick('dark', 'light'), surface: pick('solid', 'glass'), wallpaper: pick('none', 'ridge', 'tide', 'shapes', 'own'),
   color: pick('active', 'service', 'full', 'none'), icons: pick('logo', 'plate', 'off'), text: pick('full', 'minimal'),
   attention: pick('cards', 'bar', 'badges'), grow: { type: 'boolean' }, gaps: pick('fill', 'keep'), corners: pick(8, 16, 26),
 };
@@ -148,6 +151,14 @@ const settingsSchema = {
     layouts: { type: 'object', additionalProperties: false, properties: { 2: layout, 4: layout, 6: layout } },
     sizes: { type: 'object', maxProperties: 200, additionalProperties: pick('s', 'w', 'l', 'x') },
     hidden: { type: 'array', maxItems: 200, items: id },
+    widgets: {
+      type: 'object', maxProperties: 200,
+      additionalProperties: {
+        type: 'object', additionalProperties: false,
+        properties: { tabs: { type: 'array', maxItems: 12, items: id }, filter: { type: 'string', maxLength: 100 } },
+      },
+    },
+    copies: { type: 'array', maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['id', 'of'], properties: { id, of: id } } },
   },
 };
 
@@ -189,6 +200,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     return c.state === 'running' && !c.unhealthy ? { up: true } : { up: false, reason: c.unhealthy ? 'health check' : c.state };
   });
   const pretend = demo ? demoStorage() : undefined;
+  const demoHome = pretendHome();
   let checking = false;
   const check = async () => {
     if (checking) return;
@@ -196,6 +208,17 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     await uptime.round().catch((error) => app.log.error(error));
     checking = false;
   };
+  // A day of drive activity and a month of checks are not worth reading every two seconds.
+  const kept = <T>(read: () => T) => {
+    let at = 0;
+    let value: T;
+    return () => {
+      if (Date.now() - at > 30_000) [at, value] = [Date.now(), read()];
+      return value;
+    };
+  };
+  const history = kept(() => storage.read(86_400));
+  const summary = kept(() => uptime.read('30d'));
   const state = () => {
     feed();
     const tasks = hub.tasks();
@@ -205,10 +228,14 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     const own = demo ? { widgets: [], attention: [] } : connections.state(now);
     const others = demo ? { widgets: [], attention: [], list: [] } : { widgets: machines.widgets(now), attention: machines.attention(now), list: machines.list(now) };
     const watched = demo ? [] : [...storage.attention(), ...uptime.attention()];
+    const about = demo ? [] : [
+      ...(tasks ? [hostWidget(store.get<string>('host.name') || undefined, tasks, storage.volumes(), history())] : []),
+      ...[uptimeWidget(summary())].filter((w) => w !== undefined),
+    ];
     return {
-      ...base, tasks, machines: others.list,
+      ...base, tasks, machines: others.list, hostName: store.get<string>('host.name') || undefined,
       attention: [...base.attention, ...others.attention, ...watched, ...own.attention],
-      widgets: [...base.widgets, ...others.widgets, ...own.widgets],
+      widgets: [...about, ...base.widgets, ...others.widgets, ...own.widgets],
     };
   };
   const app = Fastify({ logger: logger ? { level: 'warn' } : false, ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
@@ -279,6 +306,24 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     return { ok: true };
   });
 
+  // The browser shrinks the picture and sends it as a JPEG, so only that is taken.
+  app.put<{ Body: { data: string } }>(
+    '/api/wallpaper', { schema: { body: { type: 'object', additionalProperties: false, required: ['data'], properties: { data: { type: 'string', maxLength: 6_000_000 } } } }, bodyLimit: 7 * 1024 * 1024 },
+    async (req, reply) => {
+      const bytes = Buffer.from(req.body.data, 'base64');
+      if (bytes.readUIntBE(0, Math.min(3, bytes.length) || 1) !== 0xffd8ff) return reply.code(400).send({ error: 'picture' });
+      store.set('wallpaper', req.body.data);
+      return { ok: true };
+    },
+  );
+
+  app.get('/api/wallpaper', async (req, reply) => {
+    const data = store.get<string>('wallpaper');
+    if (!data) return reply.code(404).send({ error: 'unknown' });
+    reply.header('cache-control', 'no-cache');
+    return reply.type('image/jpeg').send(Buffer.from(data, 'base64'));
+  });
+
   app.get('/api/state', async () => state());
 
   app.post<{ Body: AgentReport }>('/api/agent/report', { schema: { body: reportSchema } }, async (req) => {
@@ -311,6 +356,18 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     for (const push of listeners) push();
     return { ok: true };
   });
+
+  // "host" is the machine Lamplight runs on; an empty name brings the usual one back.
+  app.put<{ Params: { id: string }; Body: { name: string } }>(
+    '/api/machines/:id', { schema: { body: { type: 'object', additionalProperties: false, required: ['name'], properties: { name: word(80) } } } },
+    async (req, reply) => {
+      const name = req.body.name.trim();
+      if (req.params.id === 'host') store.set('host.name', name);
+      else if (!name || !machines.rename(req.params.id, name)) return reply.code(404).send({ error: 'unknown' });
+      for (const push of listeners) push();
+      return { ok: true };
+    },
+  );
 
   app.put<{ Body: Parameters<Hub['change']>[0] }>('/api/containers/overrides', { schema: { body: overridesSchema } }, async (req) => {
     hub.change(req.body);
@@ -438,6 +495,31 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     app.addHook('onClose', async () => clearInterval(timer));
     app.addHook('onReady', async () => void check());
   }
+
+  const hiddenItems = () => store.get<string[]>('home.hidden') ?? [];
+
+  app.get('/api/home', async (): Promise<HomeState> => ({ ...(demo ? demoHome.read() : await connections.home()), hidden: hiddenItems() }));
+
+  app.put<{ Body: { hidden: string[] } }>(
+    '/api/home/hidden', { schema: { body: { type: 'object', additionalProperties: false, required: ['hidden'], properties: { hidden: { type: 'array', maxItems: 500, items: word(200) } } } } },
+    async (req) => {
+      store.set('home.hidden', req.body.hidden);
+      return { ok: true };
+    },
+  );
+
+  app.post<{ Params: { id: string } }>('/api/home/:id', async (req, reply) => {
+    const result = demo ? demoHome.control(req.params.id) : await connections.control(req.params.id);
+    if (result === 'ok') return { ok: true };
+    return reply.code(result === 'failed' ? 502 : 404).send({ error: result });
+  });
+
+  app.get<{ Params: { id: string; ref: string } }>('/api/image/:id/:ref', async (req, reply) => {
+    const picture = await connections.image(req.params.id, req.params.ref);
+    if (!picture) return reply.code(404).send({ error: 'unknown' });
+    reply.header('cache-control', 'private, max-age=3600');
+    return reply.type(picture.type).send(Buffer.from(picture.data));
+  });
 
   app.get('/api/services', async () => connections.list());
 

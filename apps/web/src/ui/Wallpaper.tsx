@@ -1,14 +1,15 @@
 import type { Look } from '@lamplight/schema';
+import { pictureUrl } from '../wallpaper.ts';
 
-const SKY = { none: '#10100f', ridge: 'linear-gradient(#f2a27f 0 38%, #a8456f 70%, #2b1d3f)', tide: 'linear-gradient(#8fd8d2 0 38%, #1c7f97 70%, #0b3a58)', shapes: '#1c1826' };
+const SKY = { none: '#10100f', ridge: 'linear-gradient(#f2a27f 0 38%, #a8456f 70%, #2b1d3f)', tide: 'linear-gradient(#8fd8d2 0 38%, #1c7f97 70%, #0b3a58)', shapes: '#1c1826', own: '#10100f' };
 
 export function Wallpaper({ look }: { look: Look }) {
   if (look.wallpaper === 'none' && look.surface !== 'glass') return null;
   const wall = look.wallpaper;
   return (
     <div aria-hidden="true" className="wall">
-      <div style={{ background: SKY[wall] }}>
-        {wall !== 'none' && (
+      <div style={{ background: wall === 'own' ? `${SKY.own} center / cover no-repeat url("${pictureUrl()}")` : SKY[wall] }}>
+        {wall !== 'none' && wall !== 'own' && (
           <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
             {wall === 'ridge' && (
               <>

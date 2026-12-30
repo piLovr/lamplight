@@ -20,10 +20,31 @@ export interface Row {
   progress?: number;
   dot?: string;
   action?: Action;
+  /** A page this row leads to; http or https only. */
+  href?: string;
+  /** What the widget's filter sorts it by, such as a person. */
+  group?: string;
+  /** More than fits a row, shown on request. */
+  details?: { text: string; facts: { label: Text; value: Text }[] };
+}
+
+/** `at` is "2027-01-05" for a whole day, otherwise an ISO time. */
+export interface CalendarEvent {
+  at: string;
+  title: string;
+  color?: string;
+}
+
+export interface Dot {
+  id: string;
+  title: string;
+  color: string;
+  opacity: number;
 }
 
 export type Block =
-  | { type: 'list'; number?: Text; unit?: Text; sub?: Text; action?: Action; rows: Row[] }
+  | { type: 'list'; number?: Text; unit?: Text; sub?: Text; action?: Action; rows: Row[]; filters?: string[]; dots?: Dot[]; note?: string }
+  | { type: 'calendar'; mode: 'week' | 'month' | 'agenda'; events: CalendarEvent[] }
   | {
       type: 'system';
       bays: { label: string; kind: 'hdd' | 'ssd' | 'empty'; fill?: number; temperature?: number }[];
@@ -32,7 +53,7 @@ export type Block =
     }
   | { type: 'stacked'; number: string; unit: string; sub: Text; series: { name: string; color: string; now: number }[]; points: number[][] }
   | { type: 'spark'; number: string; sub: Text; action?: Action; points: number[]; from: Text }
-  | { type: 'covers'; items: { title: string; sub: Text; background: string }[] };
+  | { type: 'covers'; items: { title: string; sub: Text; background: string; image?: string; href?: string }[] };
 
 export interface Widget {
   id: string;
@@ -40,6 +61,9 @@ export interface Widget {
   color: string;
   /** URL of a logo; without one the first letter stands in. */
   logo?: string;
+  /** The service behind a connected widget, and where its own page is. */
+  service?: string;
+  open?: string;
   /** Something is happening right now. */
   active: boolean;
   level?: Level;
@@ -64,6 +88,8 @@ export interface State {
   tasks?: Tasks;
   /** Further machines that were paired. */
   machines?: Machine[];
+  /** What a person calls the machine Lamplight runs on. */
+  hostName?: string;
   attention: Attention[];
   widgets: Widget[];
 }
@@ -71,7 +97,7 @@ export interface State {
 export interface Look {
   theme: 'dark' | 'light';
   surface: 'solid' | 'glass';
-  wallpaper: 'none' | 'ridge' | 'tide' | 'shapes';
+  wallpaper: 'none' | 'ridge' | 'tide' | 'shapes' | 'own';
   color: 'active' | 'service' | 'full' | 'none';
   icons: 'logo' | 'plate' | 'off';
   text: 'full' | 'minimal';
@@ -99,6 +125,17 @@ export interface Settings {
   layouts: Partial<Record<'2' | '4' | '6', Layout>>;
   sizes: Record<string, Size>;
   hidden: string[];
+  widgets?: Record<string, WidgetPref>;
+  /** Further widgets of the same thing, such as a second Jellyfin one. */
+  copies?: { id: string; of: string }[];
+}
+
+/** What a person chose for one widget. */
+export interface WidgetPref {
+  /** Which views are its tabs. */
+  tabs?: string[];
+  /** The entry of the filter, such as a person; "" for everyone. */
+  filter?: string;
 }
 
 /** What the agent reports about one container. Nothing else leaves the host. */
@@ -198,7 +235,9 @@ export interface ServiceList {
     logo?: string;
     /** The port it usually listens on. */
     port?: number;
-    fields: { id: string; secret?: boolean; optional?: boolean }[];
+    /** Links, a note or the like: not a program that runs somewhere. */
+    tile?: boolean;
+    fields: { id: string; secret?: boolean; optional?: boolean; multiline?: boolean }[];
     /** The folder's language file. */
     strings: Record<string, string>;
   }[];
@@ -319,4 +358,36 @@ export interface Machine {
   tasks?: Tasks;
   /** Where it calls from, if that says how to reach it. */
   address?: string;
+}
+
+export interface HomeItem {
+  id: string;
+  name: string;
+  /** A reading, such as "48 %" or "closed". */
+  value?: string;
+  /** Set for what can be switched. */
+  on?: boolean;
+  /** 0 to 1: brightness or position. */
+  level?: number;
+}
+
+export interface HomeRoom {
+  /** "" for what is in no area. */
+  name: string;
+  /** The room's temperature. */
+  value?: string;
+  items: HomeItem[];
+}
+
+/** What the Home page shows. */
+export interface Home {
+  rooms: HomeRoom[];
+  scenes: { id: string; name: string }[];
+}
+
+export interface HomeState extends Home {
+  connected: boolean;
+  error?: string;
+  /** Items a person chose not to see. */
+  hidden: string[];
 }

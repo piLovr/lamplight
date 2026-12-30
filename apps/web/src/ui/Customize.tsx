@@ -1,7 +1,9 @@
 import { DEFAULT_LOOK } from '@lamplight/schema';
 import type { Look, Settings } from '@lamplight/schema';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n.ts';
+import { copy, readTheme, themeBrief, themeText } from '../theme.ts';
+import { hasPicture, uploadPicture } from '../wallpaper.ts';
 
 const PRESETS: [string, Partial<Look>, string[]][] = [
   ['lights', {}, ['#10100f', '#1f1f1d', '#9db4ff', '#f7d54a', '#1f1f1d']],
@@ -17,12 +19,37 @@ const fromPreset = (look: Look, preset: Partial<Look>): Look => ({
   ...DEFAULT_LOOK, icons: look.icons, grow: look.grow, gaps: look.gaps, ...preset,
 });
 
+/** The look as text: copy it, hand it to an AI, or paste one in. */
+function ThemeFile({ look, onChange }: { look: Look; onChange: (change: Partial<Look>) => void }) {
+  const [pasted, setPasted] = useState('');
+  const [said, setSaid] = useState('');
+  const text = themeText(look, t('custom.myLook'));
+  const give = async (what: string) => setSaid(t((await copy(what)) ? 'custom.copied' : 'custom.notCopied'));
+  return (
+    <div>
+      <span className="label">{t('custom.file')}</span>
+      <pre className="theme">{text}</pre>
+      <div className="chips">
+        <button className="b s" onClick={() => give(text)}>{t('custom.copy')}</button>
+        <button className="b s" onClick={() => give(themeBrief(look))}>{t('custom.copyAi')}</button>
+      </div>
+      <textarea className="fld" rows={3} value={pasted} aria-label={t('custom.paste')} placeholder={t('custom.paste')} onChange={(e) => setPasted(e.target.value)} />
+      <button className="b s" disabled={!pasted.trim()} onClick={() => { onChange(readTheme(pasted, look)); setPasted(''); }}>{t('custom.apply')}</button>
+      {said && <p role="status" className="mu sm">{said}</p>}
+    </div>
+  );
+}
+
 export function Customize({ settings, onChange, onClose }: { settings: Settings; onChange: (s: Settings) => void; onClose: () => void }) {
   const { look } = settings;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
   }, []);
+
+  const [picture, setPicture] = useState(look.wallpaper === 'own');
+  const [problem, setProblem] = useState(false);
+  useEffect(() => void hasPicture().then(setPicture), []);
 
   const set = (change: Partial<Look>) => onChange({ ...settings, look: { ...look, ...change } });
 
@@ -67,7 +94,28 @@ export function Customize({ settings, onChange, onClose }: { settings: Settings;
         {group('theme', ['dark', 'light'])}
         {group('surface', ['solid', 'glass'], undefined, (surface) =>
           set({ surface, ...(surface === 'glass' && look.wallpaper === 'none' ? { wallpaper: 'ridge' } : {}) }))}
-        {group('wallpaper', ['none', 'ridge', 'tide', 'shapes'])}
+        {group('wallpaper', ['none', 'ridge', 'tide', 'shapes', ...(picture ? ['own' as const] : [])])}
+        <label>
+          <span className="label">{t('custom.picture')}</span>
+          <input
+            type="file" accept="image/*"
+            onChange={async (e) => {
+              const input = e.currentTarget;
+              const file = input.files?.[0];
+              if (!file) return;
+              setProblem(false);
+              try {
+                await uploadPicture(file);
+                setPicture(true);
+                set({ wallpaper: 'own' });
+              } catch {
+                setProblem(true);
+              }
+              input.value = '';
+            }}
+          />
+          {problem && <span role="alert" className="mu sm">{t('custom.pictureFailed')}</span>}
+        </label>
         {group('color', ['active', 'service', 'full', 'none'], t(`hint.color.${look.color}`))}
         {group('icons', ['logo', 'plate', 'off'])}
         {group('text', ['full', 'minimal'])}
@@ -75,6 +123,7 @@ export function Customize({ settings, onChange, onClose }: { settings: Settings;
         {group('grow', [false, true], t('hint.grow'))}
         {group('gaps', ['fill', 'keep'], t(`hint.gaps.${look.gaps}`))}
         {group('corners', [8, 16, 26])}
+        <ThemeFile look={look} onChange={set} />
       </div>
     </dialog>
   );

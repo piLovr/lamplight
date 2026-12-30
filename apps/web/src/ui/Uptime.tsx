@@ -57,6 +57,7 @@ export function Uptime({ containers: local, machines }: { containers: Tasks['con
   const known = data.monitors.filter((m) => m.percent !== undefined);
   const average = known.length ? known.reduce((a, m) => a + m.percent!, 0) / known.length : undefined;
   const current = data.monitors.find((m) => m.id === selected) ?? data.monitors[0];
+  const lastOutage = data.outages.filter((o) => o.monitor === current?.id).sort((a, b) => b.from - a.from)[0];
 
   // Running containers that nothing watches yet need no typing at all.
   const unchecked = (list: Tasks['containers']) => list
@@ -135,6 +136,9 @@ export function Uptime({ containers: local, machines }: { containers: Tasks['con
                     ),
                   )}
                 </div>
+                {(view === 'blocks' || view === 'response' || view === 'timeline') && (
+                  <div className="row-line mu sm axis"><span>{t(`uptime.ago.${range}`)}</span><span>{t('chart.now')}</span></div>
+                )}
               </section>
             );
           })}
@@ -185,6 +189,7 @@ export function Uptime({ containers: local, machines }: { containers: Tasks['con
                 {[
                   [t('uptime.now'), nowText(current)], [t('uptime.average'), millis(current.average)], [t('uptime.slowest'), millis(current.slowest)],
                   [t('uptime.percent'), share(current.percent)],
+                  [t('uptime.last'), lastOutage ? when(lastOutage.from) : t('uptime.never')],
                 ].map(([k, v]) => <div key={k}><dt className="mu">{k}</dt><dd>{v}</dd></div>)}
               </dl>
               <button

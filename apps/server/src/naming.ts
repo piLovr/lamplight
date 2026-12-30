@@ -27,11 +27,13 @@ export function resolve(
 ): Container[] {
   const found = raw.map((c) => {
     const service = findService(catalog, c.image, c.name);
-    const image = repository(c.image).split('/').at(-1)!;
-    const fallback = GENERIC.has(image) ? c.name : image;
+    // Docker names an image only by its digest once its tag has moved on to a newer one.
+    const unnamed = c.image.startsWith('sha256:');
+    const image = unnamed ? '' : repository(c.image).split('/').at(-1)!;
+    const fallback = unnamed ? (c.service || c.name) : GENERIC.has(image) ? c.name : image;
     const label = c.labels['lamplight.name'];
     const title = label || service?.name || humanize(fallback);
-    const nameFrom: Container['nameFrom'] = label ? 'label' : service ? 'catalog' : GENERIC.has(image) ? 'container' : 'image';
+    const nameFrom: Container['nameFrom'] = label ? 'label' : service ? 'catalog' : unnamed || GENERIC.has(image) ? 'container' : 'image';
     return { c, service, title, nameFrom };
   });
 

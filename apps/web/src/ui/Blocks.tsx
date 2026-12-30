@@ -1,5 +1,8 @@
-import type { Action, Block, Size } from '@lamplight/schema';
+import type { Action, Block, Row, Size } from '@lamplight/schema';
+import { useState } from 'react';
+import { Dialog } from './Dialog.tsx';
 import { say, t } from '../i18n.ts';
+import { Calendar } from './Calendar.tsx';
 
 interface Props {
   body: Block;
@@ -7,6 +10,10 @@ interface Props {
   cols: number;
   minimal: boolean;
   onAction: (action: string) => void;
+  filter: string;
+  onFilter: (filter: string) => void;
+  /** Opens a container in Tasks. */
+  onShow: (key: string) => void;
 }
 
 function ActionButton({ action, onAction, className = '' }: { action: Action; onAction: Props['onAction']; className?: string }) {
@@ -16,12 +23,15 @@ function ActionButton({ action, onAction, className = '' }: { action: Action; on
 const percent = (n: number) => `${Math.round(Math.max(0, Math.min(1, n)) * 100)}%`;
 
 /** Draws one of the building blocks a widget consists of. */
-export function Blocks({ body, size, cols, minimal, onAction }: Props) {
+export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, onShow }: Props) {
+  const [details, setDetails] = useState<Row>();
   const sub = (text: Parameters<typeof say>[0]) => !minimal && text !== undefined && <div className="mu sub">{say(text)}</div>;
 
   switch (body.type) {
     case 'list': {
       const shown = size === 's' ? 0 : size === 'w' ? 3 : 7;
+      const chosen = body.filters?.includes(filter) ? filter : '';
+      const rows = chosen ? body.rows.filter((r) => r.group === chosen) : body.rows;
       const word = body.number !== undefined && typeof body.number !== 'string';
       return (
         <div className="wb">
@@ -37,20 +47,46 @@ export function Blocks({ body, size, cols, minimal, onAction }: Props) {
           )}
           {shown > 0 && (
             <div className="rows">
-              {body.rows.slice(0, shown).map((row, i) => (
+              {body.filters && size !== 'w' && (
+                <div className="filters">
+                  {['', ...body.filters].map((f) => (
+                    <button key={f} className="tab" data-on={f === chosen ? '1' : '0'} aria-pressed={f === chosen} onClick={() => onFilter(f)}>{f || t('widget.everyone')}</button>
+                  ))}
+                </div>
+              )}
+              {body.note && <p className="note">{body.note}</p>}
+              {rows.slice(0, shown).map((row, i) => (
                 <div className="row" key={i}>
                   {row.dot && <i className="dot" style={{ background: row.dot }} />}
                   <div className="row-main">
                     <div className="row-line">
-                      <span className="el strong">{say(row.title)}</span>
+                      <span className="el strong">{row.href ? <a href={row.href} target="_blank" rel="noopener noreferrer">{say(row.title)}</a> : say(row.title)}</span>
                       <span className="mu nowrap">{say(row.value)}</span>
                     </div>
                     {row.detail !== undefined && !minimal && <div className="el mu sm">{say(row.detail)}</div>}
                     {row.progress !== undefined && <div className="bar"><i style={{ width: percent(row.progress) }} /></div>}
                   </div>
-                  {row.action && <ActionButton action={row.action} onAction={onAction} />}
+                  {row.details && <button className="b s" onClick={() => setDetails(row)}>{t('row.details')}</button>}
+                  {row.action && !row.details && <ActionButton action={row.action} onAction={onAction} />}
                 </div>
               ))}
+              {details && (
+                <Dialog title={say(details.title)} onClose={() => setDetails(undefined)}>
+                  <p className="plot">{details.details!.text}</p>
+                  {details.details!.facts.map((f, i) => <div key={i} className="row-line"><span className="mu">{say(f.label)}</span><span>{say(f.value)}</span></div>)}
+                  {details.action && (
+                    <div className="chips">
+                      <button className="b p" onClick={() => { onAction(details.action!.id); setDetails(undefined); }}>{say(details.action.label)}</button>
+                      {details.action.id.startsWith('approve.') && <button className="b" onClick={() => { onAction(details.action!.id.replace('approve.', 'decline.')); setDetails(undefined); }}>{t('action.decline')}</button>}
+                    </div>
+                  )}
+                </Dialog>
+              )}
+              {body.dots && (
+                <div className="dots">
+                  {body.dots.map((d) => <button key={d.id} title={d.title} aria-label={d.title} style={{ background: d.color, opacity: d.opacity }} onClick={() => onShow(d.id)} />)}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -128,13 +164,19 @@ export function Blocks({ body, size, cols, minimal, onAction }: Props) {
           )}
         </div>
       );
+    case 'calendar':
+      return <Calendar body={body} size={size} cols={cols} />;
     case 'covers': {
       const n = cols === 2 ? 3 : size === 'x' ? 6 : size === 'l' ? 4 : 5;
       return (
         <div className="covers" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-          {body.items.slice(0, n).map((c) => (
-            <figure key={c.title} style={{ background: c.background }}>
-              <figcaption><span className="el">{c.title}</span><span className="el">{say(c.sub)}</span></figcaption>
+          {body.items.slice(0, n).map((c, i) => (
+            <figure key={i} style={{ background: c.background }}>
+              {c.image && <img src={c.image} alt="" loading="lazy" />}
+              <figcaption>
+                <span className="el">{c.href ? <a href={c.href} target="_blank" rel="noopener noreferrer">{c.title}</a> : c.title}</span>
+                <span className="el">{say(c.sub)}</span>
+              </figcaption>
             </figure>
           ))}
         </div>

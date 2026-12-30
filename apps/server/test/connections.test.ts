@@ -1,4 +1,4 @@
-import { byAddress } from '../src/connections.ts';
+import { byAddress, page } from '../src/connections.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -62,4 +62,9 @@ test('how often a service is asked can be set, within limits', () => {
   assert.ok(connections.setRefresh('a', 100));
   assert.equal(connections.fastest(), 500);
   assert.equal(connections.setRefresh('b', 1000), false);
+});
+
+test('a page address carries no password and no question', () => {
+  assert.equal(page('http://me:pw@nas:8096/web/?key=1'), 'http://nas:8096/web');
+  assert.equal(page('javascript:alert(1)'), undefined);
 });

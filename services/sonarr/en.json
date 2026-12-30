@@ -6,5 +6,10 @@
   "inQueue": "in the queue",
   "next14": "in the next 14 days",
   "stuck": "Sonarr needs a look",
-  "stuckText": "Downloads with a problem: {count}"
+  "stuckText": "Downloads with a problem: {count}",
+  "calendar": "Calendar",
+  "library": "Library",
+  "missing": "missing",
+  "followed": "Series followed",
+  "running": "Still running"
 }

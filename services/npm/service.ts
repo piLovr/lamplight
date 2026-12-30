@@ -3,7 +3,7 @@ import type { Connector } from '../../packages/schema/src/connector.ts';
 export const connector: Connector = {
   fields: [{ id: 'url' }, { id: 'email' }, { id: 'password', secret: true }],
   size: 'w',
-  sizes: ['s', 'w', 'l'],
+  sizes: ['s', 'w', 'l', 'x'],
   async poll({ json, fields, t, now }) {
     const { token } = await json('/api/tokens', { method: 'POST', body: { identity: fields.email, secret: fields.password } });
     const headers = { Authorization: `Bearer ${token}` };

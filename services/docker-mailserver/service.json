@@ -4,5 +4,6 @@
   "color": "#8ac1ff",
   "images": [
     "docker-mailserver"
-  ]
+  ],
+  "port": 993
 }

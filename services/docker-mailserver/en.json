@@ -1,0 +1,15 @@
+{
+  "host": "Mail server (name or address)",
+  "certificate": "Name on its certificate, if the address above is not that",
+  "user": "Mailbox",
+  "password": "Password",
+  "user2": "Second mailbox",
+  "password2": "Its password",
+  "user3": "Third mailbox",
+  "password3": "Its password",
+  "unread": "Unread",
+  "unreadUnit": "unread",
+  "in": "in {count} of {total} mailboxes",
+  "badLogin": "login refused",
+  "silent": "no answer"
+}

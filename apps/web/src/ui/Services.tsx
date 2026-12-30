@@ -3,19 +3,36 @@ import { Machines } from './Machines.tsx';
 import { found, places } from '../found.ts';
 import type { ServiceList } from '@lamplight/schema';
 import { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { api, ApiError } from '../api.ts';
+import { api } from '../api.ts';
 import { t } from '../i18n.ts';
+import { APP_BRIEF } from '../brief.ts';
+import { copy } from '../theme.ts';
+import { ConnectForm } from './ConnectForm.tsx';
 import { Icon } from './Icon.tsx';
 
 /** Connect a service, see whether it answers, take it away again. */
-export function Services({ containers, machines }: { containers: Container[]; machines: Machine[] }) {
+/** How something of your own gets onto the overview. */
+function Extend() {
+  const [said, setSaid] = useState('');
+  return (
+    <section className="pn">
+      <h2 className="h2">{t('extend.title')}</h2>
+      <p className="mu">{t('extend.help')}</p>
+      <div className="chips">
+        <button className="b" onClick={async () => setSaid(t((await copy(APP_BRIEF)) ? 'custom.copied' : 'custom.notCopied'))}>{t('extend.copy')}</button>
+      </div>
+      {said && <p role="status" className="mu sm">{said}</p>}
+      <details><summary>{t('extend.show')}</summary><pre className="theme">{APP_BRIEF}</pre></details>
+    </section>
+  );
+}
+
+export function Services({ containers, machines, hostName }: { containers: Container[]; machines: Machine[]; hostName?: string }) {
   const [list, setList] = useState<ServiceList>();
   const [chosen, setChosen] = useState<string>();
   /** The recognised container the form was opened for. */
   const [from, setFrom] = useState<string>();
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<string>();
 
   const load = useCallback(() => api.services().then(setList, () => setMessage(t('error.failed'))), []);
@@ -32,29 +49,11 @@ export function Services({ containers, machines }: { containers: Container[]; ma
     setMessage('');
   };
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const { name, ...fields } = Object.fromEntries(new FormData(form)) as Record<string, string>;
-    setBusy(true);
-    setMessage('');
-    try {
-      const added = await api.connect(service!.id, name!, fields);
-      setMessage(added.error ? t('services.failed', { reason: added.error }) : '');
-      setChosen(undefined);
-    } catch (error) {
-      const status = error instanceof ApiError ? error.status : 0;
-      setMessage(t(status === 400 ? 'services.refused' : status === 409 ? 'services.demo' : 'error.failed'));
-    }
-    setBusy(false);
-    await load();
-  };
-
   return (
     <>
       <h1 className="h1">{t('nav.services')}</h1>
       {message && <p role="alert" className="notice">{message}</p>}
-      <Machines machines={machines} />
+      <Machines machines={machines} hostName={hostName} />
       <section className="pn">
         <h2 className="h2">{t('services.connected')}</h2>
         {!list.connected.length && <p className="mu">{t('services.none')}</p>}
@@ -115,24 +114,13 @@ export function Services({ containers, machines }: { containers: Container[]; ma
           ))}
         </div>
         {service && (
-          <form key={`${service.id}-${prefill?.key}`} ref={(form) => form?.scrollIntoView({ block: 'nearest' })} className="connect" onSubmit={submit}>
-            <label>
-              <span className="label">{t('services.name')} ({t('services.optional')})</span>
-              <input className="fld" name="name" maxLength={80} placeholder={service.name} defaultValue={prefill?.name} />
-            </label>
-            {service.fields.map((f) => (
-              <label key={f.id}>
-                <span className="label">{service.strings[f.id] ?? f.id}{f.optional ? ` (${t('services.optional')})` : ''}</span>
-                <input
-                  className="fld" name={f.id} type={f.secret ? 'password' : 'text'} required={!f.optional} autoComplete="off"
-                  defaultValue={f.id === 'url' ? prefill?.address : undefined}
-                />
-              </label>
-            ))}
-            <div className="chips"><button className="b p" disabled={busy}>{t(busy ? 'services.busy' : 'services.save')}</button></div>
-          </form>
+          <ConnectForm
+            key={`${service.id}-${prefill?.key}`} service={service} prefill={prefill}
+            onDone={(problem) => { setMessage(problem); setChosen(undefined); void load(); }}
+          />
         )}
       </section>
+      <Extend />
     </>
   );
 }

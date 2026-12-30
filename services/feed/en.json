@@ -1,0 +1,6 @@
+{
+  "url": "Address of the feed",
+  "news": "News",
+  "hoursAgo": "{count} h",
+  "daysAgo": "{count} d"
+}

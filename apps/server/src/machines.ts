@@ -3,6 +3,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { AgentReport, Attention, ContainerAction, Limit, Machine, MachineKind, Row, Text, Widget } from '@lamplight/schema';
 import type { Service } from './catalog.ts';
+import { topRows } from './host.ts';
 import { Hub } from './hub.ts';
 import type { Library } from './library.ts';
 import type { Store } from './store.ts';
@@ -81,6 +82,15 @@ export class Machines {
     this.#unwatch.get(id)?.forEach((done) => done());
     this.#hubs.get(id)?.close();
     for (const map of [this.#hubs, this.#last, this.#unwatch]) map.delete(id);
+  }
+
+  rename(id: string, name: string): boolean {
+    const all = this.#saved();
+    const machine = all.find((m) => m.id === id);
+    if (!machine) return false;
+    machine.name = name;
+    this.#store.set('machines', all);
+    return true;
   }
 
   hub(id: string): Hub {
@@ -179,14 +189,24 @@ export function machineWidget(m: Machine): Widget {
     rows.push({ title: t('machine.network'), value: `${((s.net * 8) / 1e6).toFixed(1)} Mbit/s` });
   }
   return {
-    id: `machine.${m.id}`, title: m.name, color: '#b9c7d6', active: !!s && s.cpu > 50, size: 'w', sizes: ['s', 'w', 'l'],
+    id: `machine.${m.id}`, title: m.name, color: '#b9c7d6', active: !!s && s.cpu > 50, size: 'w', sizes: ['s', 'w', 'l', 'x'],
     ...(!m.online && m.kind === 'server' && m.seen ? { level: 'error' as const } : {}),
-    views: [{
-      id: 'system', label: t('view.status'),
-      body: s
-        ? { type: 'list', number: `${Math.round(s.cpu)}%`, sub: t('machine.cpu'), rows }
-        : { type: 'list', sub: t(m.seen ? 'machine.off' : 'machine.waiting'), rows },
-    }],
+    views: [
+      {
+        id: 'system', label: t('view.system'),
+        body: s
+          ? { type: 'list' as const, number: `${Math.round(s.cpu)}%`, sub: t('machine.cpu'), rows }
+          : { type: 'list' as const, sub: t(m.seen ? 'machine.off' : 'machine.waiting'), rows },
+      },
+      ...(m.tasks ? [{ id: 'top', label: t('view.top'), body: { type: 'list' as const, rows: topRows(m.tasks) } }] : []),
+      ...(s?.disks.length ? [{
+        id: 'disks', label: t('view.disks'),
+        body: {
+          type: 'list' as const, number: gigabytes(s.disks.reduce((n, d) => n + d.total - d.used, 0)), sub: t('host.free'),
+          rows: s.disks.map((d) => ({ title: d.path, value: `${gigabytes(d.used)} / ${gigabytes(d.total)}`, progress: d.total ? d.used / d.total : 0 })),
+        },
+      }] : []),
+    ],
   };
 }
 
@@ -211,7 +231,7 @@ export function limitsWidget(limits: Limit[], now = Date.now()): Widget {
   });
   const worst = rows.reduce((a, b) => (b.progress! > a.progress! ? b : a));
   return {
-    id: 'limits', title: t('widget.limits'), color: '#f7a974', active: false, size: 'w', sizes: ['s', 'w', 'l'],
+    id: 'limits', title: t('widget.limits'), color: '#f7a974', active: false, size: 'w', sizes: ['s', 'w', 'l', 'x'],
     ...(worst.progress! >= 0.9 ? { level: 'warning' as const } : {}),
     views: [{ id: 'limits', label: t('view.status'), body: { type: 'list', number: worst.value, sub: worst.title, rows } }],
   };

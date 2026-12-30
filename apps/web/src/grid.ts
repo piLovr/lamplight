@@ -19,6 +19,21 @@ export const columns = (width: number): Cols => (width > 1080 ? 6 : width > 660 
 
 export const dim = (size: Size, cols: Cols) => ({ w: Math.min(DIM[size][0], cols), h: DIM[size][1] });
 
+/** A drag this long counts; anything shorter is a shaky hand. */
+const SLACK = 30;
+
+/** The size a corner drag asks for: every started cell counts in its direction. */
+export function dragged(current: Size, allowed: Size[], cols: Cols, dx: number, dy: number, cell: number, row: number): Size {
+  const start = dim(current, cols);
+  const steps = (d: number, unit: number) => Math.sign(d) * Math.ceil(Math.max(0, Math.abs(d) - SLACK) / unit);
+  const w = start.w + steps(dx, cell);
+  const h = start.h + steps(dy, row);
+  if (w === start.w && h === start.h) return current;
+  const off = (s: Size) => Math.hypot(dim(s, cols).w - w, dim(s, cols).h - h);
+  // On a tie the drag meant a change.
+  return [...allowed].sort((a, b) => off(a) - off(b) || Number(a === current) - Number(b === current))[0]!;
+}
+
 const hit = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 const copy = (l: Layout): Layout => ({

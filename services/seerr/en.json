@@ -5,5 +5,14 @@
   "waiting": "open",
   "from": "From {name}",
   "approve": "Approve",
-  "decline": "Decline"
+  "decline": "Decline",
+  "requestedBy": "Requested by",
+  "year": "Year",
+  "kind": "Kind",
+  "series": "Series",
+  "film": "Film",
+  "decided": "Decided",
+  "approved": "approved",
+  "declined": "declined",
+  "lately": "latest"
 }

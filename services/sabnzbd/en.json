@@ -5,5 +5,8 @@
   "paused": "paused",
   "left": "{count} left",
   "pause": "Pause",
-  "resume": "Resume"
+  "resume": "Resume",
+  "done": "Done",
+  "lately": "latest downloads",
+  "failed": "failed"
 }

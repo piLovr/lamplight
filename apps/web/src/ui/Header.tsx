@@ -1,4 +1,6 @@
+import type { Container, ContainerAction } from '@lamplight/schema';
 import { t } from '../i18n.ts';
+import { Search } from './Search.tsx';
 
 export const PAGES = ['overview', 'tasks', 'storage', 'uptime', 'home', 'services'] as const;
 export type Page = (typeof PAGES)[number];
@@ -17,7 +19,17 @@ export function Mark() {
   );
 }
 
-export function Header({ page, onCustomize, onLogout }: { page: Page; onCustomize: () => void; onLogout: () => void }) {
+interface Props {
+  page: Page;
+  containers: Container[];
+  onShow: (key: string) => void;
+  onContainer: (id: string, action: ContainerAction) => void;
+  onCustomize: () => void;
+  onAdd: () => void;
+  onLogout: () => void;
+}
+
+export function Header({ page, containers, onShow, onContainer, onCustomize, onAdd, onLogout }: Props) {
   return (
     <header className="hd">
       <Mark />
@@ -28,8 +40,10 @@ export function Header({ page, onCustomize, onLogout }: { page: Page; onCustomiz
           </a>
         ))}
       </nav>
+      <Search containers={containers} onShow={onShow} onContainer={onContainer} onAdd={onAdd} onCustomize={onCustomize} />
       <button className="b" onClick={onLogout}>{t('head.logout')}</button>
       <button className="b" onClick={onCustomize}>{t('head.customize')}</button>
+      <button className="b p" onClick={onAdd}>{t('services.add')}</button>
     </header>
   );
 }

@@ -4,5 +4,10 @@
   "rates": "Mbit/s down, {up} up",
   "since": "earlier",
   "offline": "No internet connection",
-  "offlineText": "The Fritzbox says it is not connected"
+  "offlineText": "The Fritzbox says it is not connected",
+  "total": "Total",
+  "received": "received",
+  "sent": "Sent",
+  "connected": "Connected for",
+  "hours": "{count} h"
 }

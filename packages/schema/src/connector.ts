@@ -1,11 +1,13 @@
 // What a folder in services/ exports to show live data. Types only.
-import type { Level, Size, Text, Widget } from './index.ts';
+import type { Home, Level, Size, Text, Widget } from './index.ts';
 
 export interface Field {
   id: string;
   /** Stored encrypted and never sent back to the browser. */
   secret?: boolean;
   optional?: boolean;
+  /** Several lines of text. */
+  multiline?: boolean;
 }
 
 export interface Request {
@@ -13,6 +15,15 @@ export interface Request {
   headers?: Record<string, string>;
   /** Sent as JSON, a string as it is. */
   body?: unknown;
+  /** Follow redirects. Never with a key in the headers. */
+  follow?: boolean;
+}
+
+/** A conversation in lines of text over an encrypted connection, for what does not speak HTTP. */
+export interface Talk {
+  /** Sends a line, if one is given, and waits until what has arrived matches. */
+  say(line: string | undefined, until: RegExp): Promise<string>;
+  close(): void;
 }
 
 export interface Context {
@@ -21,6 +32,10 @@ export interface Context {
   /** Asks the service; `path` is appended to its address. Throws unless it answers with success. */
   json<T = any>(path: string, request?: Request): Promise<T>;
   text(path: string, request?: Request): Promise<string>;
+  /** A picture. */
+  bytes(path: string, request?: Request): Promise<{ type: string; data: Uint8Array }>;
+  /** `certificate` is the name the certificate is for, where the address is another. */
+  talk(host: string, port: number, certificate?: string): Promise<Talk>;
   /** A string from the folder's language file. */
   t(key: string, params?: Record<string, string | number>): Text;
   /** Survives from one poll to the next, until a restart. */
@@ -50,6 +65,12 @@ export interface Connector {
   size: Size;
   sizes: Size[];
   poll(context: Context): Promise<Data>;
+  /** A cover that `poll` named in its last answer. */
+  image?(context: Context, ref: string): Promise<{ type: string; data: Uint8Array }>;
+  /** Rooms and switches for the Home page. */
+  home?(context: Context): Promise<Home>;
+  /** Switches something `home` offered in its last answer. */
+  control?(context: Context, id: string): Promise<void>;
   /** Runs an action this service offered in its last answer. */
   act?(context: Context, action: string): Promise<void>;
 }

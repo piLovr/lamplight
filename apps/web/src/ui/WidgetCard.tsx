@@ -37,12 +37,21 @@ interface Props {
   onNudge: (dx: number, dy: number) => void;
   onResize: (size: Size) => void;
   onRemove: () => void;
+  onSettings: () => void;
+  /** The service's page, opened by a click on the title. */
+  url?: string;
+  filter: string;
+  onFilter: (filter: string) => void;
+  onShowContainer: (key: string) => void;
+  /** More menu entries, for a widget with a container or a page. */
+  menuItems?: { label: string; detail?: string; confirm?: boolean; run: () => void }[];
 }
 
 export function WidgetCard(props: Props) {
   const { widget: w, look, size, editing } = props;
   const [view, setView] = useState(w.views[0]!.id);
   const [menu, setMenu] = useState(false);
+  const [armed, setArmed] = useState<string>();
   const current = w.views.find((v) => v.id === view) ?? w.views[0]!;
   const name = say(w.title);
   const color = w.level === 'error' && look.color === 'active' ? ERROR : w.color;
@@ -69,7 +78,9 @@ export function WidgetCard(props: Props) {
     >
       <div className="w-head">
         <Icon name={name} logo={w.logo} mode={look.icons} />
-        <h2 className="el">{name}</h2>
+        <h2 className="el">
+          {props.url && !editing ? <a href={props.url} target="_blank" rel="noopener noreferrer" title={t('widget.openAt', { name })}>{name} <span aria-hidden="true">↗</span></a> : name}
+        </h2>
         {!editing && (
           <button className="mb" aria-label={t('widget.menu', { name })} aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -88,6 +99,9 @@ export function WidgetCard(props: Props) {
         )}
         {editing && (
           <div className="edit-buttons">
+            <button className="b s" data-nodrag="1" aria-label={t('widget.settingsOf', { name })} onClick={props.onSettings}>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M1 4h6M11 4h2M1 10h2M7 10h6M9 2v4M5 8v4" /></svg>
+            </button>
             <button className="b s" aria-label={t('widget.move', { name })} onKeyDown={moveKey}>
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M7 1v12M1 7h12M5 3l2-2 2 2M5 11l2 2 2-2M3 5L1 7l2 2M11 5l2 2-2 2" /></svg>
             </button>
@@ -100,6 +114,21 @@ export function WidgetCard(props: Props) {
 
       {menu && !editing && (
         <div className="menu" onKeyDown={(e) => e.key === 'Escape' && setMenu(false)}>
+          {props.menuItems?.map((item) => (
+            <button
+              key={item.label} className={`mi${armed === item.label ? ' danger' : ''}`}
+              onClick={() => {
+                // Stopping is asked twice.
+                if (item.confirm && armed !== item.label) return setArmed(item.label);
+                setArmed(undefined);
+                setMenu(false);
+                item.run();
+              }}
+            >
+              {armed === item.label ? t('tasks.confirmStop') : item.label}{item.detail && <span className="mu sm">{item.detail}</span>}
+            </button>
+          ))}
+          <button className="mi" onClick={() => { setMenu(false); props.onSettings(); }}>{t('widget.settings')}</button>
           <div className="mu sm">{t('widget.size')}</div>
           {w.sizes.map((s) => (
             <button key={s} className="mi" aria-pressed={s === size} onClick={() => { setMenu(false); props.onResize(s); }}>
@@ -111,7 +140,10 @@ export function WidgetCard(props: Props) {
       )}
 
       <div className="body">
-        <Blocks body={current.body} size={size} cols={props.cols} minimal={look.text === 'minimal'} onAction={props.onAction} />
+        <Blocks
+          body={current.body} size={size} cols={props.cols} minimal={look.text === 'minimal'} onAction={props.onAction}
+          filter={props.filter} onFilter={props.onFilter} onShow={props.onShowContainer}
+        />
       </div>
 
       {editing && (

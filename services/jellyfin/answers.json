@@ -17,5 +17,27 @@
       "UserName": "Sam",
       "DeviceName": "Phone"
     }
-  ]
+  ],
+  "/Users": [
+    {
+      "Id": "a1",
+      "Name": "Alex"
+    },
+    {
+      "Id": "b2",
+      "Name": "Sam"
+    }
+  ],
+  "/Items": {
+    "Items": [
+      {
+        "Id": "c3",
+        "Name": "Paper Boats",
+        "DateCreated": "2026-12-30T08:00:00Z",
+        "UserData": {
+          "LastPlayedDate": "2026-12-30T09:00:00Z"
+        }
+      }
+    ]
+  }
 }
