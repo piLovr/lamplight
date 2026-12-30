@@ -10,3 +10,7 @@ dist/
 coverage/
 .DS_Store
 START.md
+
+# Built by `go generate`
+*_bpfel.go
+*_bpfel.o

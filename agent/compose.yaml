@@ -1,0 +1,35 @@
+# The Lamplight agent on its own: it prints to its log who uses a spinning drive.
+services:
+  lamplight-agent:
+    image: ghcr.io/pilovr/lamplight-agent:edge
+    container_name: lamplight-agent
+    restart: unless-stopped
+    # Root inside the container, but with two capabilities only: load eBPF
+    # programs (BPF) and attach them to the kernel (PERFMON).
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [BPF, PERFMON]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    network_mode: none
+    environment:
+      TZ: ${TZ:-UTC}
+      LAMPLIGHT_MOUNTINFO: /host/mountinfo
+      LAMPLIGHT_CGROUP: /host/cgroup
+      LAMPLIGHT_CONTAINERS: /host/containers
+      # Set this to the time after which your drives spin down.
+      LAMPLIGHT_SLEEP_AFTER: ${LAMPLIGHT_SLEEP_AFTER:-10m}
+      LAMPLIGHT_SUMMARY_EVERY: ${LAMPLIGHT_SUMMARY_EVERY:-10m}
+      # Empty: all file systems on spinning drives. Or a list of mount points.
+      LAMPLIGHT_WATCH: ${LAMPLIGHT_WATCH:-}
+    volumes:
+      - /proc/1/mountinfo:/host/mountinfo:ro
+      - /sys/fs/cgroup:/host/cgroup:ro
+      # Only used to turn container ids into names. Set DOCKER_DATA to the
+      # "Docker Root Dir" that `docker info` shows.
+      - ${DOCKER_DATA:-/var/lib/docker}/containers:/host/containers:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
