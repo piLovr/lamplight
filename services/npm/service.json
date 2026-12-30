@@ -1,0 +1,8 @@
+{
+  "name": "Nginx Proxy Manager",
+  "kind": "network",
+  "color": "#ffb27a",
+  "images": [
+    "nginx-proxy-manager"
+  ]
+}

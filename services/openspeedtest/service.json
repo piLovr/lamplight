@@ -1,0 +1,9 @@
+{
+  "name": "OpenSpeedTest",
+  "kind": "network",
+  "color": "#8fe0b0",
+  "images": [
+    "openspeedtest/latest",
+    "openspeedtest"
+  ]
+}

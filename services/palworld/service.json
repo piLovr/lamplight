@@ -1,0 +1,8 @@
+{
+  "name": "Palworld server",
+  "kind": "games",
+  "color": "#54d0ec",
+  "images": [
+    "palworld-server-docker"
+  ]
+}

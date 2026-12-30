@@ -1,16 +1,21 @@
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildApp } from './app.ts';
+import { agentToken, buildApp } from './app.ts';
+import { DemoContainers } from './demo-containers.ts';
 import { Demo } from './demo.ts';
-import { emptySource } from './source.ts';
 import { Store } from './store.ts';
 
 const env = process.env;
 const demo = env.LAMPLIGHT_DEMO === '1';
-const store = new Store(env.LAMPLIGHT_DATA || 'data');
+const data = env.LAMPLIGHT_DATA || 'data';
+const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const store = new Store(data);
 const app = await buildApp({
   store,
-  source: demo ? new Demo() : emptySource,
-  web: env.LAMPLIGHT_WEB || fileURLToPath(new URL('../../web/dist', import.meta.url)),
+  demo: demo ? { source: new Demo(), containers: new DemoContainers() } : undefined,
+  services: env.LAMPLIGHT_SERVICES || local('../../../services'),
+  token: demo ? undefined : agentToken(env.LAMPLIGHT_TOKEN_FILE || join(data, 'agent-token')),
+  web: env.LAMPLIGHT_WEB || local('../../web/dist'),
   logger: true,
 });
 

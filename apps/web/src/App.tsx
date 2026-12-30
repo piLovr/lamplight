@@ -7,6 +7,7 @@ import { Header, PAGES } from './ui/Header.tsx';
 import type { Page } from './ui/Header.tsx';
 import { Login } from './ui/Login.tsx';
 import { Overview } from './ui/Overview.tsx';
+import { Tasks } from './ui/Tasks.tsx';
 import { Wallpaper } from './ui/Wallpaper.tsx';
 
 export function App() {
@@ -70,6 +71,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     await api.act(target, action).catch(() => setFailed(true));
   }, []);
 
+  const run = useCallback(async (request: Promise<unknown>) => {
+    setFailed(false);
+    await request.catch(() => setFailed(true));
+  }, []);
+
   const look = settings?.look;
   useEffect(() => {
     if (look) document.documentElement.dataset.theme = look.theme;
@@ -96,7 +102,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <main className="mn">
           {!connected && <p role="status" className="notice">{t('error.offline')}</p>}
           {failed && <p role="alert" className="notice">{t('error.failed')}</p>}
-          {page !== 'overview' ? (
+          {page === 'tasks' ? (
+            state && <Tasks tasks={state.tasks} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
+          ) : page !== 'overview' ? (
             <>
               <h1 className="h1">{t(`nav.${page}`)}</h1>
               <p className="mu">{t('nav.later')}</p>

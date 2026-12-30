@@ -1,4 +1,7 @@
-import type { Settings, State } from '@lamplight/schema';
+import type { ContainerAction, Override, Settings, State } from '@lamplight/schema';
+
+/** `null` returns a field to automatic. */
+export type Changes = Record<string, { [K in keyof Override]?: string | null }>;
 
 export class ApiError extends Error {
   status: number;
@@ -28,6 +31,8 @@ export const api = {
   logout: () => call('POST', '/api/logout'),
   settings: () => call<Settings>('GET', '/api/settings'),
   saveSettings: (settings: Settings) => call('PUT', '/api/settings', settings),
+  container: (id: string, action: ContainerAction) => call('POST', `/api/containers/${encodeURIComponent(id)}/${action}`),
+  override: (changes: Changes) => call('PUT', '/api/containers/overrides', changes),
   act: (target: string, action: string) => call('POST', `/api/actions/${encodeURIComponent(target)}/${encodeURIComponent(action)}`),
 };
 

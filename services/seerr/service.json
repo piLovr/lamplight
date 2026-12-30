@@ -1,0 +1,10 @@
+{
+  "name": "Seerr",
+  "kind": "media",
+  "color": "#b7a3ff",
+  "images": [
+    "seerr",
+    "jellyseerr",
+    "overseerr"
+  ]
+}

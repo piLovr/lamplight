@@ -1,0 +1,8 @@
+{
+  "name": "Syncthing",
+  "kind": "files",
+  "color": "#5fcdf5",
+  "images": [
+    "syncthing"
+  ]
+}

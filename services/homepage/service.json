@@ -1,0 +1,8 @@
+{
+  "name": "Homepage",
+  "kind": "dashboards",
+  "color": "#8ac1ff",
+  "images": [
+    "gethomepage/homepage"
+  ]
+}

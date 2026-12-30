@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { buildApp } from '../src/app.ts';
+import { DemoContainers } from '../src/demo-containers.ts';
 import { Demo } from '../src/demo.ts';
 import { Store } from '../src/store.ts';
 
-const start = () => buildApp({ store: new Store(':memory:'), source: new Demo() });
+const services = fileURLToPath(new URL('../../../services', import.meta.url));
+const start = () => buildApp({ store: new Store(':memory:'), services, demo: { source: new Demo(), containers: new DemoContainers() } });
+const startLive = () => buildApp({ store: new Store(':memory:'), services, token: 'agent-secret' });
 type App = Awaited<ReturnType<typeof start>>;
 
 async function setup(app: App) {
@@ -70,4 +74,35 @@ test('a demo action clears what needed attention', async () => {
   assert.equal((await app.inject({ method: 'POST', url: '/api/actions/bot/restart', cookies })).statusCode, 200);
   assert.deepEqual(await ids(), ['certificate', 'request']);
   assert.equal((await app.inject({ method: 'POST', url: '/api/actions/bot/explode', cookies })).statusCode, 404);
+});
+
+test('the agent needs its token, and its report reaches the dashboard', async () => {
+  const app = await startLive();
+  const cookies = await setup(app);
+  const report = {
+    cpus: 4, memory: 1e9,
+    containers: [{
+      id: 'abc', name: 'tv', image: 'jellyfin/jellyfin', state: 'running', unhealthy: true, project: '', service: '',
+      labels: {}, ports: [], cpu: 1, ram: 2, disk: 0, net: 0,
+    }],
+  };
+  assert.equal((await app.inject({ method: 'POST', url: '/api/agent/report', payload: report })).statusCode, 401);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/agent/report', payload: report, cookies })).statusCode, 401);
+  const headers = { authorization: 'Bearer agent-secret' };
+  assert.equal((await app.inject({ method: 'POST', url: '/api/agent/report', payload: report, headers })).statusCode, 200);
+
+  const state = (await app.inject({ url: '/api/state', cookies })).json();
+  assert.equal(state.tasks.containers[0].title, 'Jellyfin');
+  assert.equal(state.attention[0].id, 'abc');
+  assert.equal((await app.inject({ method: 'POST', url: '/api/containers/abc/explode', cookies })).statusCode, 400);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/containers/abc/restart', cookies })).statusCode, 200);
+  const poll = await app.inject({ url: '/api/agent/poll', headers });
+  assert.deepEqual(poll.json().commands, [{ id: 'abc', action: 'restart' }]);
+  await app.close();
+});
+
+test('logos are served, and nothing else by that route', async () => {
+  const app = await start();
+  assert.equal((await app.inject('/logos/jellyfin')).headers['content-type'], 'image/svg+xml');
+  assert.equal((await app.inject('/logos/..%2F..%2Fpackage.json')).statusCode, 404);
 });

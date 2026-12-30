@@ -2,8 +2,9 @@
 
 A dashboard for homelabs: one look shows what runs, what is stuck and what uses the machine.
 
-**Status: early development.** The dashboard shows example data only; real services cannot be added yet.
-[The agent](docs/agent.md), which finds out which container uses a sleeping hard drive, works on its own.
+**Status: early development.** The dashboard shows your containers under Tasks: names, groups, load, start and stop.
+Services cannot be connected yet; `LAMPLIGHT_DEMO=1` shows what that will look like. [The agent](docs/agent.md) also
+finds out which container uses a sleeping hard drive.
 
 ## Try it
 

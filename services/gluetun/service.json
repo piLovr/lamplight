@@ -1,0 +1,8 @@
+{
+  "name": "Gluetun",
+  "kind": "network",
+  "color": "#8ac1ff",
+  "images": [
+    "gluetun"
+  ]
+}

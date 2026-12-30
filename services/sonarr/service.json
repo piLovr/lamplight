@@ -1,0 +1,8 @@
+{
+  "name": "Sonarr",
+  "kind": "media",
+  "color": "#5fcdf5",
+  "images": [
+    "sonarr"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Obsidian LiveSync",
+  "kind": "files",
+  "color": "#c3afff",
+  "images": [
+    "couchdb"
+  ],
+  "containerHint": "livesync"
+}

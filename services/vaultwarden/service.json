@@ -1,0 +1,8 @@
+{
+  "name": "Vaultwarden",
+  "kind": "security",
+  "color": "#8ac1ff",
+  "images": [
+    "vaultwarden/server"
+  ]
+}

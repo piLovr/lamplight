@@ -1,0 +1,9 @@
+{
+  "name": "Redis",
+  "kind": "databases",
+  "color": "#ffa098",
+  "images": [
+    "redis",
+    "valkey"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Palworld admin",
+  "kind": "games",
+  "color": "#54d0ec",
+  "images": [
+    "palworld-server-tool"
+  ]
+}

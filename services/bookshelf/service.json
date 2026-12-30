@@ -1,0 +1,9 @@
+{
+  "name": "Bookshelf",
+  "kind": "media",
+  "color": "#d9a27c",
+  "images": [
+    "bookshelf",
+    "readarr"
+  ]
+}

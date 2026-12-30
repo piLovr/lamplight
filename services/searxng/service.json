@@ -1,0 +1,8 @@
+{
+  "name": "SearXNG",
+  "kind": "tools",
+  "color": "#8ac1ff",
+  "images": [
+    "searxng"
+  ]
+}

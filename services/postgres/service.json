@@ -1,0 +1,9 @@
+{
+  "name": "PostgreSQL",
+  "kind": "databases",
+  "color": "#8ac1ff",
+  "images": [
+    "postgres",
+    "postgresql"
+  ]
+}

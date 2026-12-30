@@ -1,0 +1,9 @@
+{
+  "name": "Jellyfin",
+  "kind": "media",
+  "color": "#cfabf9",
+  "images": [
+    "jellyfin/jellyfin",
+    "linuxserver/jellyfin"
+  ]
+}

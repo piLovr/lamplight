@@ -1,0 +1,9 @@
+{
+  "name": "Portainer",
+  "kind": "system",
+  "color": "#5fcdf5",
+  "images": [
+    "portainer-ce",
+    "portainer-ee"
+  ]
+}

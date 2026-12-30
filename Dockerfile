@@ -21,7 +21,8 @@ COPY --from=deps /app ./
 COPY packages/schema/src packages/schema/src
 COPY apps/server/src apps/server/src
 COPY --from=web /app/apps/web/dist apps/web/dist
-RUN mkdir /data && chown node:node /data
+COPY services services
+RUN mkdir /data /link && chown node:node /data /link
 ENV NODE_ENV=production LAMPLIGHT_DATA=/data
 USER node
 EXPOSE 8420

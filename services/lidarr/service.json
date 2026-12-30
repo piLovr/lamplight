@@ -1,0 +1,8 @@
+{
+  "name": "Lidarr",
+  "kind": "media",
+  "color": "#8fe0b0",
+  "images": [
+    "lidarr"
+  ]
+}

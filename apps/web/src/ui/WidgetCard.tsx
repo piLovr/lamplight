@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { say, t } from '../i18n.ts';
 import { Blocks } from './Blocks.tsx';
+import { Icon } from './Icon.tsx';
 
 /** Black or white, whichever reads on the color. */
 export function ink(hex: string): string {
@@ -67,7 +68,7 @@ export function WidgetCard(props: Props) {
       onPointerLeave={(e) => e.pointerType === 'mouse' && setMenu(false)}
     >
       <div className="w-head">
-        {look.icons !== 'off' && <span className={`ic ${look.icons === 'plate' ? 'pl' : ''}`} aria-hidden="true">{name.charAt(0).toUpperCase()}</span>}
+        <Icon name={name} logo={w.logo} mode={look.icons} />
         <h2 className="el">{name}</h2>
         {!editing && (
           <button className="mb" aria-label={t('widget.menu', { name })} aria-expanded={menu} onClick={() => setMenu(!menu)}>

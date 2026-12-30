@@ -38,6 +38,8 @@ export interface Widget {
   id: string;
   title: Text;
   color: string;
+  /** URL of a logo; without one the first letter stands in. */
+  logo?: string;
   /** Something is happening right now. */
   active: boolean;
   level?: Level;
@@ -58,6 +60,8 @@ export interface Attention {
 
 export interface State {
   headsub?: Text;
+  /** Missing until an agent has reported. */
+  tasks?: Tasks;
   attention: Attention[];
   widgets: Widget[];
 }
@@ -93,4 +97,72 @@ export interface Settings {
   layouts: Partial<Record<'2' | '4' | '6', Layout>>;
   sizes: Record<string, Size>;
   hidden: string[];
+}
+
+/** What the agent reports about one container. Nothing else leaves the host. */
+export interface RawContainer {
+  id: string;
+  name: string;
+  image: string;
+  /** Docker's state, such as "running" or "exited". */
+  state: string;
+  unhealthy: boolean;
+  project: string;
+  service: string;
+  /** Only the `lamplight.*` labels. */
+  labels: Record<string, string>;
+  ports: number[];
+  /** Percent of the whole machine. */
+  cpu: number;
+  /** Bytes. */
+  ram: number;
+  /** Bytes per second. */
+  disk: number;
+  net: number;
+}
+
+export interface AgentReport {
+  cpus: number;
+  memory: number;
+  containers: RawContainer[];
+}
+
+export type ContainerAction = 'start' | 'stop' | 'restart';
+
+export interface AgentCommand {
+  action: ContainerAction;
+  id: string;
+}
+
+/** What a person changed about a container. */
+export interface Override {
+  name?: string;
+  /** "" means: in no group. */
+  group?: string;
+  /** "letter", or the id of a service whose logo to use. */
+  icon?: string;
+  color?: string;
+}
+
+export interface Container extends Omit<RawContainer, 'labels' | 'project' | 'service'> {
+  /** Stays the same when the container is rebuilt. Overrides hang on it. */
+  key: string;
+  title: string;
+  stack: string;
+  /** "" if it stands alone. */
+  group: string;
+  kind: string;
+  color: string;
+  logo?: string;
+  nameFrom: 'you' | 'label' | 'catalog' | 'image' | 'container';
+  /** CPU in percent, the latest last. */
+  history: number[];
+}
+
+export interface Tasks {
+  cpus: number;
+  memory: number;
+  containers: Container[];
+  /** Logos that can be chosen. */
+  library: { id: string; name: string; logo: string }[];
 }

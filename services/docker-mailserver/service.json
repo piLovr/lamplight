@@ -1,0 +1,8 @@
+{
+  "name": "Docker Mailserver",
+  "kind": "mail",
+  "color": "#8ac1ff",
+  "images": [
+    "docker-mailserver"
+  ]
+}

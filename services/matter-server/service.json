@@ -1,0 +1,8 @@
+{
+  "name": "Matter Server",
+  "kind": "smarthome",
+  "color": "#d3d1ca",
+  "images": [
+    "python-matter-server"
+  ]
+}

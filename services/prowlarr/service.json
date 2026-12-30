@@ -1,0 +1,8 @@
+{
+  "name": "Prowlarr",
+  "kind": "media",
+  "color": "#ffb27a",
+  "images": [
+    "prowlarr"
+  ]
+}

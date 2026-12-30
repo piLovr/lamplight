@@ -1,0 +1,8 @@
+{
+  "name": "Radarr",
+  "kind": "media",
+  "color": "#ffcf53",
+  "images": [
+    "radarr"
+  ]
+}

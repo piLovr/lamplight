@@ -1,0 +1,8 @@
+{
+  "name": "Pi-hole",
+  "kind": "network",
+  "color": "#ffa098",
+  "images": [
+    "pihole/pihole"
+  ]
+}

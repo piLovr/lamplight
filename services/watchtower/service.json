@@ -1,0 +1,8 @@
+{
+  "name": "Watchtower",
+  "kind": "system",
+  "color": "#8fe0b0",
+  "images": [
+    "watchtower"
+  ]
+}

@@ -9,13 +9,50 @@ services:
     ports:
       - ${LAMPLIGHT_PORT:-8420}:8420
     environment:
-      # Services cannot be added yet, so example data is shown. 0 turns it off.
-      LAMPLIGHT_DEMO: ${LAMPLIGHT_DEMO:-1}
+      # 1 shows invented example data instead of your own containers.
+      LAMPLIGHT_DEMO: ${LAMPLIGHT_DEMO:-0}
+      LAMPLIGHT_TOKEN_FILE: /link/agent-token
     volumes:
       - data:/data
+      - link:/link
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
 
+  # Reads the containers, and starts and stops them when you ask. The Docker
+  # socket amounts to root on this machine, which is why the dashboard above
+  # does not get it.
+  lamplight-agent:
+    image: ghcr.io/pilovr/lamplight-agent:edge
+    build: ./agent
+    container_name: lamplight-agent
+    restart: unless-stopped
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [BPF, PERFMON]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    environment:
+      TZ: ${TZ:-UTC}
+      LAMPLIGHT_SERVER: http://lamplight:8420
+      LAMPLIGHT_TOKEN_FILE: /link/agent-token
+      LAMPLIGHT_MOUNTINFO: /host/mountinfo
+      LAMPLIGHT_CGROUP: /host/cgroup
+      LAMPLIGHT_CONTAINERS: /host/containers
+      LAMPLIGHT_SLEEP_AFTER: ${LAMPLIGHT_SLEEP_AFTER:-10m}
+      LAMPLIGHT_WATCH: ${LAMPLIGHT_WATCH:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - link:/link:ro
+      - /proc/1/mountinfo:/host/mountinfo:ro
+      - /sys/fs/cgroup:/host/cgroup:ro
+      - ${DOCKER_DATA:-/var/lib/docker}/containers:/host/containers:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
 volumes:
   data:
+  link:

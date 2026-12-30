@@ -1,0 +1,8 @@
+{
+  "name": "Chroma",
+  "kind": "databases",
+  "color": "#ffcf53",
+  "images": [
+    "chromadb/chroma"
+  ]
+}

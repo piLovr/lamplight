@@ -1,0 +1,8 @@
+{
+  "name": "Playit tunnel",
+  "kind": "network",
+  "color": "#d3d1ca",
+  "images": [
+    "playit-agent"
+  ]
+}

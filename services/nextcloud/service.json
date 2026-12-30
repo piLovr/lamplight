@@ -1,0 +1,8 @@
+{
+  "name": "Nextcloud",
+  "kind": "files",
+  "color": "#5fcdf5",
+  "images": [
+    "nextcloud"
+  ]
+}

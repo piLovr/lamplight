@@ -1,0 +1,8 @@
+{
+  "name": "Tailscale",
+  "kind": "network",
+  "color": "#d3d1ca",
+  "images": [
+    "tailscale/tailscale"
+  ]
+}

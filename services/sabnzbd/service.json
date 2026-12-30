@@ -1,0 +1,8 @@
+{
+  "name": "SABnzbd",
+  "kind": "media",
+  "color": "#ffcf53",
+  "images": [
+    "sabnzbd"
+  ]
+}

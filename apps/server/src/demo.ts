@@ -15,6 +15,10 @@ const COVERS = [
   ['Late Train', 'radial-gradient(ellipse at 50% 100%,#141310 0 34%,#7a3f70 34% 55%,#c46a8f 55%)'],
 ] as const;
 
+const LOGOS: Record<string, string> = {
+  media: 'jellyfin', covers: 'jellyfin', downloads: 'sabnzbd', game: 'palworld', router: 'fritzbox', requests: 'seerr', dns: 'pi-hole', ai: 'claude',
+};
+
 const DEVICES = [['Desktop', '#ff8f8f', 212], ['NAS', '#f2dc5a', 118], ['TV', '#7d86ff', 34], ['Phone', '#7fdca4', 9], ['Laptop', '#d9a6ff', 6]] as const;
 
 export class Demo implements Source {
@@ -85,6 +89,7 @@ export class Demo implements Source {
       extra: { active?: boolean; level?: Level; waiting?: number } = {},
     ): Widget => ({
       id, title, color, size, sizes, active: false, ...extra,
+      logo: LOGOS[id] && `/logos/${LOGOS[id]}`,
       views: views.map(([view, body]) => ({ id: view, label: t(`view.${view}`), body })),
     });
     const list = (number: Text, unit: Text, sub: Text | undefined, rows: Row[]): Block => ({ type: 'list', number, unit, sub, rows });

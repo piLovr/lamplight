@@ -1,9 +1,10 @@
 // lamplight-agent tells which container, path and drive are involved whenever
-// a spinning drive is used.
+// a spinning drive is used, and reports the containers to Lamplight.
 package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -17,7 +18,9 @@ import (
 
 	"github.com/cilium/ebpf/ringbuf"
 
+	"github.com/pilovr/lamplight/agent/internal/docker"
 	"github.com/pilovr/lamplight/agent/internal/drives"
+	"github.com/pilovr/lamplight/agent/internal/link"
 	"github.com/pilovr/lamplight/agent/internal/probe"
 	"github.com/pilovr/lamplight/agent/internal/report"
 	"github.com/pilovr/lamplight/agent/internal/who"
@@ -171,7 +174,38 @@ func operation(op uint32) string {
 	}
 }
 
+// connect reports to Lamplight in the background, if an address is configured.
+func connect(ctx context.Context) bool {
+	server := os.Getenv("LAMPLIGHT_SERVER")
+	if server == "" {
+		return false
+	}
+	l := &link.Link{
+		Server:    server,
+		TokenFile: env("LAMPLIGHT_TOKEN_FILE", "/link/agent-token"),
+		Docker:    docker.New(env("LAMPLIGHT_DOCKER_SOCKET", "/var/run/docker.sock")),
+	}
+	go l.Run(ctx)
+	log.Printf("reporting containers to %s", server)
+	return true
+}
+
 func run() error {
+	stopped, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+	connected := connect(stopped)
+	err := watchDrives(stopped)
+	// Each source can fail alone: without drive watching the containers are
+	// still reported.
+	if err != nil && connected {
+		log.Printf("MISSING drive watching: %v", err)
+		<-stopped.Done()
+		return nil
+	}
+	return err
+}
+
+func watchDrives(stopped context.Context) error {
 	c, err := readConfig()
 	if err != nil {
 		return err
@@ -226,8 +260,6 @@ func run() error {
 		}
 	}()
 
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	tick := time.NewTicker(time.Second)
 	rescan := time.NewTicker(time.Minute)
 	summary := time.NewTicker(c.summaryEvery)
@@ -274,7 +306,7 @@ func run() error {
 			r.Summary(now)
 		case err := <-failed:
 			return fmt.Errorf("read events: %w", err)
-		case <-stop:
+		case <-stopped.Done():
 			r.Summary(time.Now())
 			return nil
 		}

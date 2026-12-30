@@ -1,7 +1,8 @@
 # The agent
 
-`lamplight-agent` tells which container, path and drive are involved whenever a spinning drive is used. For now it
-writes this to its log. There is no dashboard yet.
+`lamplight-agent` reports the containers to the dashboard and tells which container, path and drive are involved
+whenever a spinning drive is used; the latter it writes to its log for now. With the dashboard, use the
+[`compose.yaml`](../compose.yaml) in the root folder. The rest of this page is about running it on its own.
 
 ## Requirements
 

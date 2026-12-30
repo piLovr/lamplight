@@ -1,0 +1,9 @@
+{
+  "name": "Home Assistant",
+  "kind": "smarthome",
+  "color": "#5fcdf5",
+  "images": [
+    "home-assistant/home-assistant",
+    "linuxserver/homeassistant"
+  ]
+}

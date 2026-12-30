@@ -1,0 +1,8 @@
+{
+  "name": "CouchDB",
+  "kind": "databases",
+  "color": "#ffa098",
+  "images": [
+    "couchdb"
+  ]
+}

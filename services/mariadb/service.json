@@ -1,0 +1,8 @@
+{
+  "name": "MariaDB",
+  "kind": "databases",
+  "color": "#d9a27c",
+  "images": [
+    "mariadb"
+  ]
+}
