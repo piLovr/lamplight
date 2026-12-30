@@ -9,6 +9,8 @@ services:
     container_name: lamplight-agent
     restart: unless-stopped
     user: "0:0"
+    # So that programs outside of Docker are listed too: names, load and memory.
+    pid: host
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true

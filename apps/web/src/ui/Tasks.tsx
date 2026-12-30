@@ -6,6 +6,7 @@ import { t } from '../i18n.ts';
 import { Editor } from './Editor.tsx';
 import { Icon } from './Icon.tsx';
 import { Map as LoadMap } from './Map.tsx';
+import { Programs } from './Programs.tsx';
 
 const METRICS = ['cpu', 'ram', 'disk', 'net'] as const;
 type Metric = (typeof METRICS)[number];
@@ -256,6 +257,7 @@ export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Pro
           </aside>
         )}
       </div>
+      {tasks.programs && <Programs programs={tasks.programs} metric={metric} />}
       {edited && <Editor key={edited.key} container={edited} library={tasks.library} groups={groups} icons={icons} onSave={onChange} onClose={() => setDialog(undefined)} />}
     </>
   );

@@ -16,6 +16,7 @@ import (
 	"github.com/pilovr/lamplight/agent/internal/docker"
 	"github.com/pilovr/lamplight/agent/internal/history"
 	"github.com/pilovr/lamplight/agent/internal/limits"
+	"github.com/pilovr/lamplight/agent/internal/processes"
 	"github.com/pilovr/lamplight/agent/internal/system"
 	"github.com/pilovr/lamplight/agent/internal/volumes"
 )
@@ -35,6 +36,8 @@ type Link struct {
 	// System and Limits are set on a further machine. Both may be nil.
 	System func() system.System
 	Limits func() []limits.Limit
+	// Processes lists what runs outside of Docker; may be nil.
+	Processes func() []processes.Program
 	// Volumes reads how full the volumes are; nil if the drives are not watched.
 	Volumes func() (volumes.Report, error)
 
@@ -172,8 +175,9 @@ func (l *Link) storage(ctx context.Context) {
 
 type body struct {
 	docker.Report
-	System *system.System `json:"system,omitempty"`
-	Limits []limits.Limit `json:"limits,omitempty"`
+	System    *system.System      `json:"system,omitempty"`
+	Limits    []limits.Limit      `json:"limits,omitempty"`
+	Processes []processes.Program `json:"processes,omitempty"`
 }
 
 // gather collects one report. A machine without Docker still has a system.
@@ -195,6 +199,9 @@ func (l *Link) gather(ctx context.Context) (body, error) {
 	}
 	if l.Limits != nil {
 		out.Limits = l.Limits()
+	}
+	if l.Processes != nil {
+		out.Processes = l.Processes()
 	}
 	return out, nil
 }

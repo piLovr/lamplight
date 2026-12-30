@@ -107,6 +107,13 @@ const reportSchema = {
         disks: rows(32, { path: word(200), total: byte, used: byte }),
       },
     },
+    processes: {
+      type: 'array', maxItems: 100,
+      items: {
+        type: 'object', additionalProperties: false, required: ['name', 'count', 'cpu', 'ram'],
+        properties: { name: word(200), count: byte, cpu: byte, ram: byte, disk: byte },
+      },
+    },
     limits: rows(16, { tool: word(40), window: byte, percent: byte, resets: byte, at: byte }),
     containers: {
       type: 'array', maxItems: 1000,
@@ -119,6 +126,7 @@ const reportSchema = {
           project: { type: 'string', maxLength: 200 }, service: { type: 'string', maxLength: 200 },
           labels: { type: 'object', maxProperties: 20, additionalProperties: { type: 'string', maxLength: 200 } },
           ports: { type: 'array', maxItems: 200, items: byte },
+          tcp: rows(200, { private: byte, public: byte }),
           cpu: byte, ram: byte, disk: byte, net: byte,
         },
       },
@@ -174,7 +182,8 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   const machines = new Machines(store, catalog, library);
   const uptime = demo ? demoUptime() : new UptimeChecks(store, async (m) => {
     if (m.kind !== 'container') return checkAddress(m);
-    const c = hub.tasks()?.containers.find((x) => x.key === m.target);
+    // The key says which machine a container is on.
+    const c = [hub.tasks(), ...machines.list().map((x) => x.tasks)].flatMap((t) => t?.containers ?? []).find((x) => x.key === m.target);
     // Without an agent nothing is known, which is not the same as down.
     if (!c) return undefined;
     return c.state === 'running' && !c.unhealthy ? { up: true } : { up: false, reason: c.unhealthy ? 'health check' : c.state };
@@ -274,7 +283,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
 
   app.post<{ Body: AgentReport }>('/api/agent/report', { schema: { body: reportSchema } }, async (req) => {
     const machine = sender.get(req);
-    if (machine) machines.report(machine, req.body);
+    if (machine) machines.report(machine, req.body, Date.now(), req.ip);
     else hub.report(req.body);
     return { ok: true };
   });
@@ -442,6 +451,11 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     },
   );
 
+  app.put<{ Params: { id: string }; Body: { refresh: number } }>(
+    '/api/connections/:id', { schema: { body: { type: 'object', additionalProperties: false, required: ['refresh'], properties: { refresh: byte } } } },
+    async (req, reply) => (connections.setRefresh(req.params.id, req.body.refresh) ? { ok: true } : reply.code(404).send({ error: 'unknown' })),
+  );
+
   app.delete<{ Params: { id: string } }>('/api/connections/:id', async (req) => {
     connections.remove(req.params.id);
     for (const push of listeners) push();
@@ -457,9 +471,14 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     listeners.add(push);
     const unwatch = hub.watch();
     const unwatchOthers = machines.watch();
-    const timer = setInterval(push, interval);
+    // Faster than usual only if a service is to be asked that often.
+    let timer: NodeJS.Timeout;
+    const next = () => {
+      timer = setTimeout(() => { push(); next(); }, Math.min(interval, demo ? interval : connections.fastest()));
+    };
+    next();
     socket.on('close', () => {
-      clearInterval(timer);
+      clearTimeout(timer);
       listeners.delete(push);
       unwatch();
       unwatchOthers();

@@ -31,7 +31,7 @@ export class Machines {
   #catalog: Service[];
   #library?: Library;
   #hubs = new Map<string, Hub>();
-  #last = new Map<string, { at: number; report: AgentReport }>();
+  #last = new Map<string, { at: number; report: AgentReport; address?: string }>();
   #codes = new Map<string, number>();
   #wrong = 0;
   #watchers = 0;
@@ -86,15 +86,15 @@ export class Machines {
   hub(id: string): Hub {
     let hub = this.#hubs.get(id);
     if (!hub) {
-      this.#hubs.set(id, (hub = new Hub(this.#store, this.#catalog, this.#library)));
+      this.#hubs.set(id, (hub = new Hub(this.#store, this.#catalog, this.#library, id)));
       this.#unwatch.set(id, Array.from({ length: this.#watchers }, () => hub!.watch()));
     }
     return hub;
   }
 
-  report(id: string, report: AgentReport, now = Date.now()): void {
+  report(id: string, report: AgentReport, now = Date.now(), from = ''): void {
     this.hub(id).report(report, now);
-    this.#last.set(id, { at: now, report });
+    this.#last.set(id, { at: now, report, address: reachable(from) });
   }
 
   /** Someone has the page open. */
@@ -121,9 +121,9 @@ export class Machines {
       const online = !!last && now - last.at < OFFLINE;
       const tasks = online ? this.#hubs.get(id)?.tasks(now) : undefined;
       return {
-        id, name, kind, online, seen: last?.at,
+        id, name, kind, online, seen: last?.at, address: last?.address,
         system: online ? last.report.system : undefined,
-        tasks: tasks?.containers.length ? tasks : undefined,
+        tasks: tasks?.containers.length || tasks?.programs?.length ? tasks : undefined,
       };
     });
   }
@@ -144,7 +144,10 @@ export class Machines {
     // A PC is switched off all the time; a server should not be.
     return this.list(now)
       .filter((m) => m.kind === 'server' && m.seen && !m.online)
-      .map((m) => ({ id: `machine.${m.id}`, level: 'error', title: t('alert.machine', { name: m.name }), text: t('alert.machineText'), actions: [] }));
+      .map((m): Attention => ({ id: `machine.${m.id}`, level: 'error', title: t('alert.machine', { name: m.name }), text: t('alert.machineText'), actions: [] }))
+      .concat(this.list(now).flatMap((m) => (m.tasks?.containers ?? []).filter((c) => c.unhealthy).map((c): Attention => ({
+        id: c.id, level: 'error', title: t('alert.notResponding', { name: `${c.title} (${m.name})` }), text: t('alert.failsHealth'), actions: [],
+      }))));
   }
 
   widgets(now = Date.now()): Widget[] {
@@ -153,6 +156,16 @@ export class Machines {
     if (limits.length) out.push(limitsWidget(limits, now));
     return out;
   }
+}
+
+/**
+ * The address a machine calls from is how Lamplight reaches it, unless Docker
+ * put its own in between.
+ */
+export function reachable(from: string): string | undefined {
+  const ip = from.replace(/^::ffff:/, '');
+  if (!ip || ip === '::1' || /^(127\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) return;
+  return ip.includes(':') ? `[${ip}]` : ip;
 }
 
 const gigabytes = (n: number) => (n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : `${(n / 1e9).toFixed(n < 1e10 ? 1 : 0)} GB`);

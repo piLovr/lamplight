@@ -94,7 +94,10 @@ interface Saved {
   service: string;
   name: string;
   sealed: string;
+  refresh?: number;
 }
+
+export const REFRESH = { usual: 10_000, min: 500, max: 3_600_000 };
 
 interface Cache {
   at: number;
@@ -142,7 +145,7 @@ export class Connections {
       available: [...this.#connectors.values()].map(({ service, connector, strings }) => ({
         id: service.id, name: service.name, logo: logoUrl(service), port: service.port, fields: connector.fields, strings,
       })),
-      connected: this.#saved().map((c) => ({ id: c.id, service: c.service, name: c.name, error: this.#cache.get(c.id)?.error })),
+      connected: this.#saved().map((c) => ({ id: c.id, service: c.service, name: c.name, error: this.#cache.get(c.id)?.error, refresh: c.refresh ?? REFRESH.usual })),
     };
   }
 
@@ -166,6 +169,20 @@ export class Connections {
   remove(id: string): void {
     this.#store.set('connections', this.#saved().filter((c) => c.id !== id));
     this.#cache.delete(id);
+  }
+
+  setRefresh(id: string, refresh: number): boolean {
+    const all = this.#saved();
+    const saved = all.find((c) => c.id === id);
+    if (!saved) return false;
+    saved.refresh = Math.min(REFRESH.max, Math.max(REFRESH.min, Math.round(refresh)));
+    this.#store.set('connections', all);
+    return true;
+  }
+
+  /** The shortest time anyone wants between two answers. */
+  fastest(): number {
+    return Math.min(...this.#saved().map((c) => c.refresh ?? REFRESH.usual), REFRESH.usual);
   }
 
   #context(saved: Saved, now: number): Context {
@@ -201,14 +218,15 @@ export class Connections {
    * Widgets from the last answers. Services are only asked while someone is
    * looking: a call starts the next round for whatever is older than `age`.
    */
-  state(now: number, age = 10_000): { widgets: Widget[]; attention: Attention[] } {
+  state(now: number, age = REFRESH.usual): { widgets: Widget[]; attention: Attention[] } {
     const widgets: Widget[] = [];
     const attention: Attention[] = [];
     for (const saved of this.#saved()) {
       const entry = this.#connectors.get(saved.service);
       if (!entry) continue;
       const cache = this.#entry(saved.id);
-      if (now - cache.at > age) void this.#poll(saved, now);
+      const every = saved.refresh ?? age;
+      if (now - cache.at > every - Math.min(100, every / 10)) void this.#poll(saved, now);
       const { connector, service } = entry;
       const base = {
         id: saved.id, title: saved.name, color: service.color, logo: logoUrl(service), size: connector.size, sizes: connector.sizes,

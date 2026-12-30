@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -25,6 +26,7 @@ import (
 	"github.com/pilovr/lamplight/agent/internal/limits"
 	"github.com/pilovr/lamplight/agent/internal/link"
 	"github.com/pilovr/lamplight/agent/internal/probe"
+	"github.com/pilovr/lamplight/agent/internal/processes"
 	"github.com/pilovr/lamplight/agent/internal/report"
 	"github.com/pilovr/lamplight/agent/internal/system"
 	"github.com/pilovr/lamplight/agent/internal/volumes"
@@ -260,6 +262,12 @@ func connect(ctx context.Context, seen *history.Buffer, drivesWatched bool) bool
 		}
 	} else {
 		machine(l)
+	}
+	programs := &processes.Reader{Proc: "/proc", CPUs: runtime.NumCPU()}
+	if programs.Visible() {
+		l.Processes = programs.Read
+	} else {
+		log.Printf("MISSING processes outside of Docker: run the agent with the host's process list (pid: host)")
 	}
 	go l.Run(ctx)
 	log.Printf("reporting to %s", server)

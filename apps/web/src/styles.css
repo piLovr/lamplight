@@ -313,3 +313,5 @@ body{margin:0;background:#10100f}
   .blocks{gap:1px}
 }
 .pairing pre{margin:0;padding:12px;border-radius:10px;background:var(--up);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.every{display:flex;align-items:center;gap:6px}.ls .every .fld{width:76px;height:28px;padding:0 8px}
+@container ls (max-width:520px){.ls .connected{flex-wrap:wrap}.ls .connected>.grow{flex-basis:60%}}

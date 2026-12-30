@@ -45,6 +45,7 @@ export const api = {
   removeMonitor: (id: string) => call('DELETE', `/api/monitors/${encodeURIComponent(id)}`),
   machineCode: () => call<{ code: string; minutes: number }>('POST', '/api/machines/code'),
   removeMachine: (id: string) => call('DELETE', `/api/machines/${encodeURIComponent(id)}`),
+  setRefresh: (id: string, refresh: number) => call('PUT', `/api/connections/${encodeURIComponent(id)}`, { refresh }),
   services: () => call<ServiceList>('GET', '/api/services'),
   connect: (service: string, name: string, fields: Record<string, string>) =>
     call<{ id: string; error?: string }>('POST', '/api/connections', { service, name, fields }),

@@ -13,6 +13,14 @@ Save [`agent/companion/compose.yaml`](../agent/companion/compose.yaml) on the se
 shows. It reports load, memory, the root file system, the network and the containers, and starts and stops containers
 when you ask. The Docker socket amounts to root on that machine. Drives are not watched there.
 
+The Tasks page also lists what runs outside of Docker, summed up by program: name, processor, memory and, where the
+system lets the agent read it, disk traffic. Arguments are never sent. In a container this needs `pid: host`, which the
+compose files set.
+
+Recognised services on a further machine are offered under Services, and its containers under Uptime. The address
+offered is the one the machine calls from. It is left empty when Docker hides it, and the service's port has to be
+reachable from the machine Lamplight runs on.
+
 ## A Linux PC (companion)
 
 The companion is the same program, running as you without extra rights. It needs systemd. Take the program out of the

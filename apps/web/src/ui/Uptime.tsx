@@ -1,7 +1,8 @@
-import type { MonitorKind, MonitorState, Tasks, Uptime as Data } from '@lamplight/schema';
+import type { Machine, MonitorKind, MonitorState, Tasks, Uptime as Data } from '@lamplight/schema';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api.ts';
+import { places } from '../found.ts';
 import { t } from '../i18n.ts';
 import { usePoll } from '../usePoll.ts';
 
@@ -39,7 +40,9 @@ function Picture({ m, view }: { m: MonitorState; view: View }) {
   );
 }
 
-export function Uptime({ containers }: { containers: Tasks['containers'] }) {
+export function Uptime({ containers: local, machines }: { containers: Tasks['containers']; machines: Machine[] }) {
+  const all = places(local, machines);
+  const containers = all.flatMap((p) => p.containers.map((c) => (p.name ? { ...c, title: `${c.title} (${p.name})` } : c)));
   const [view, setView] = useState<View>('blocks');
   const [range, setRange] = useState<(typeof RANGES)[number]>('30d');
   const [selected, setSelected] = useState<string>();
@@ -56,9 +59,10 @@ export function Uptime({ containers }: { containers: Tasks['containers'] }) {
   const current = data.monitors.find((m) => m.id === selected) ?? data.monitors[0];
 
   // Running containers that nothing watches yet need no typing at all.
-  const unchecked = containers
+  const unchecked = (list: Tasks['containers']) => list
     .filter((c) => c.state === 'running' && !data.monitors.some((m) => m.kind === 'container' && m.target === c.key))
     .sort((a, b) => Number(!!b.known) - Number(!!a.known) || a.title.localeCompare(b.title));
+  const offers = all.map((p) => ({ name: p.name, list: unchecked(containers.filter((c) => p.containers.some((x) => x.key === c.key))) })).filter((o) => o.list.length);
   const watch = async (list: Tasks['containers']) => {
     setMessage('');
     try {
@@ -134,16 +138,16 @@ export function Uptime({ containers }: { containers: Tasks['containers'] }) {
               </section>
             );
           })}
-          {unchecked.length > 0 && (
-            <section className="pn">
-              <h2 className="h2">{t('uptime.found')}</h2>
+          {offers.map((offer) => (
+            <section key={offer.name} className="pn">
+              <h2 className="h2">{offer.name ? t('uptime.foundOn', { name: offer.name }) : t('uptime.found')}</h2>
               <p className="mu sm">{t('uptime.foundHelp')}</p>
               <div className="chips">
-                <button className="b p" onClick={() => watch(unchecked)}>{t('uptime.addAll', { count: unchecked.length })}</button>
-                {unchecked.map((c) => <button key={c.key} className="chip" aria-label={`${t('uptime.add')} ${c.title}`} onClick={() => watch([c])}>+ {c.title}</button>)}
+                <button className="b p" onClick={() => watch(offer.list)}>{t('uptime.addAll', { count: offer.list.length })}</button>
+                {offer.list.map((c) => <button key={c.key} className="chip" aria-label={`${t('uptime.add')} ${c.title}`} onClick={() => watch([c])}>+ {c.title}</button>)}
               </div>
             </section>
-          )}
+          ))}
           <section className="pn">
             <h2 className="h2">{t('uptime.add')}</h2>
             {message && <p role="alert" className="notice">{message}</p>}

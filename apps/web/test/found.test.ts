@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Container, ServiceList } from '@lamplight/schema';
-import { found } from '../src/found.ts';
+import { found, likelyPort, places } from '../src/found.ts';
 
 const box = (key: string, known: string, ports: number[]) => ({ key, known, ports, title: key, state: 'running' }) as Container;
 const list: ServiceList = {
@@ -11,6 +11,12 @@ const list: ServiceList = {
 
 test('what was recognised comes with its address', () => {
   const containers = [box('one', 'a', [8097]), box('two', 'a', [1, 8096]), box('host', 'a', []), box('other', 'b', [1])];
-  assert.deepEqual(found(containers, list).map((f) => f.address), [8097, 8096, 8096].map((port) => `http://host.docker.internal:${port}`));
-  assert.equal(found(containers, { ...list, connected: [{ id: '1', service: 'a', name: 'A' }] }).length, 2);
+  const here = places(containers, []);
+  assert.deepEqual(found(here, list).map((f) => f.address), [8097, 8096, 8096].map((port) => `http://host.docker.internal:${port}`));
+  assert.equal(found(here, { ...list, connected: [{ id: '1', service: 'a', name: 'A', refresh: 10_000 }] }).length, 2);
+});
+
+test('the port follows the TCP mapping, not a UDP port with the same number', () => {
+  assert.equal(likelyPort({ ports: [8212, 8213, 27016], tcp: [{ private: 8212, public: 8213 }] }, 8212), 8213);
+  assert.equal(likelyPort({ ports: [27016], tcp: [] }, 8212), 8212);
 });

@@ -114,7 +114,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           ) : page === 'storage' ? (
             <Storage />
           ) : page === 'uptime' ? (
-            <Uptime containers={state?.tasks?.containers ?? []} />
+            <Uptime containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} />
           ) : page === 'services' ? (
             <Services containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} />
           ) : page !== 'overview' ? (

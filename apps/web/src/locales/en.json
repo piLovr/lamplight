@@ -396,8 +396,14 @@
   "machines.pcHelp": "On the PC, install the companion as docs/machines.md describes and run this within {minutes} minutes. The code works once.",
   "tasks.host": "Machine",
   "tasks.thisHost": "This host",
-  "services.found": "Found on this host",
+  "services.found": "Found on your machines",
   "uptime.found": "Running on this host",
   "uptime.foundHelp": "Watches whether the container runs and is healthy. For response times add its address below.",
-  "uptime.addAll": "Check all {count}"
+  "uptime.addAll": "Check all {count}",
+  "tasks.outside": "Outside Docker",
+  "tasks.more": "Show all {count}",
+  "tasks.fewer": "Show fewer",
+  "uptime.foundOn": "Running on {name}",
+  "services.every": "every",
+  "services.everyFor": "Seconds between two requests to {name}"
 }

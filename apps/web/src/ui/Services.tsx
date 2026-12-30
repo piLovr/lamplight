@@ -1,6 +1,6 @@
 import type { Container, Machine } from '@lamplight/schema';
 import { Machines } from './Machines.tsx';
-import { found } from '../found.ts';
+import { found, places } from '../found.ts';
 import type { ServiceList } from '@lamplight/schema';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -24,7 +24,7 @@ export function Services({ containers, machines }: { containers: Container[]; ma
   if (!list) return <p className="mu">{message}</p>;
   const service = list.available.find((s) => s.id === chosen);
   const logoOf = (id: string) => list.available.find((s) => s.id === id)?.logo;
-  const here = found(containers, list);
+  const here = found(places(containers, machines), list);
   const prefill = here.find((f) => f.key === from && f.service === chosen) ?? here.find((f) => f.service === chosen);
   const open = (serviceId: string, key?: string) => {
     setChosen(serviceId);
@@ -63,6 +63,21 @@ export function Services({ containers, machines }: { containers: Container[]; ma
             <Icon name={c.name} logo={logoOf(c.service)} mode="logo" />
             <span className="grow el">{c.name}</span>
             <span className="mu sm el">{c.error ?? t('services.ok')}</span>
+            <label className="every mu sm">
+              {t('services.every')}
+              <input
+                key={c.refresh} className="fld" type="number" min={0.5} max={3600} step={0.5} defaultValue={c.refresh / 1000}
+                aria-label={t('services.everyFor', { name: c.name })}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                onBlur={async (e) => {
+                  const seconds = e.currentTarget.valueAsNumber;
+                  if (!(seconds > 0) || seconds * 1000 === c.refresh) return;
+                  await api.setRefresh(c.id, seconds * 1000).catch(() => setMessage(t('error.failed')));
+                  await load();
+                }}
+              />
+              s
+            </label>
             <button
               className={`b s${armed === c.id ? ' danger' : ''}`} aria-label={`${t('services.remove')} ${c.name}`} onBlur={() => setArmed(undefined)}
               onClick={async (e) => {

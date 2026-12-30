@@ -21,7 +21,11 @@ export class Hub {
   #wake = new Set<() => void>();
   #watchers = 0;
 
-  constructor(store: Store, catalog: Service[], library?: Library) {
+  /** Tells the containers of one machine from those of another. */
+  #host?: string;
+
+  constructor(store: Store, catalog: Service[], library?: Library, host?: string) {
+    this.#host = host;
     this.#library = library;
     this.#store = store;
     this.#catalog = catalog;
@@ -40,7 +44,8 @@ export class Hub {
     return {
       cpus: this.#report.cpus,
       memory: this.#report.memory,
-      containers: resolve(this.#report.containers, this.#catalog, this.overrides(), this.#history, this.#library),
+      programs: this.#report.processes,
+      containers: resolve(this.#report.containers, this.#catalog, this.overrides(), this.#history, this.#library, this.#host),
       library: this.#catalog.filter((s) => s.logo).map((s) => ({ id: s.id, name: s.name, logo: logoUrl(s)! })),
     };
   }

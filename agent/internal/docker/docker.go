@@ -26,10 +26,18 @@ type Container struct {
 	Service   string            `json:"service"`
 	Labels    map[string]string `json:"labels"`
 	Ports     []int             `json:"ports"`
-	CPU       float64           `json:"cpu"`
-	RAM       uint64            `json:"ram"`
-	Disk      float64           `json:"disk"`
-	Net       float64           `json:"net"`
+	// TCP says which published port leads to which port inside.
+	TCP  []Mapping `json:"tcp"`
+	CPU  float64   `json:"cpu"`
+	RAM  uint64    `json:"ram"`
+	Disk float64   `json:"disk"`
+	Net  float64   `json:"net"`
+}
+
+// Mapping is one published TCP port.
+type Mapping struct {
+	Private int `json:"private"`
+	Public  int `json:"public"`
 }
 
 // Report is one look at the host.
@@ -46,7 +54,10 @@ type listed struct {
 	State  string
 	Status string
 	Labels map[string]string
-	Ports  []struct{ PublicPort int }
+	Ports  []struct {
+		PrivatePort, PublicPort int
+		Type                    string
+	}
 }
 
 type stats struct {
@@ -169,7 +180,7 @@ func describe(l listed) Container {
 	box := Container{
 		ID: l.ID, Image: l.Image, State: l.State, Unhealthy: strings.Contains(l.Status, "(unhealthy)"),
 		Project: l.Labels["com.docker.compose.project"], Service: l.Labels["com.docker.compose.service"],
-		Labels: map[string]string{}, Ports: []int{},
+		Labels: map[string]string{}, Ports: []int{}, TCP: []Mapping{},
 	}
 	if len(l.Names) > 0 {
 		box.Name = strings.TrimPrefix(l.Names[0], "/")
@@ -182,6 +193,10 @@ func describe(l listed) Container {
 	for _, p := range l.Ports {
 		if p.PublicPort > 0 && !slices.Contains(box.Ports, p.PublicPort) {
 			box.Ports = append(box.Ports, p.PublicPort)
+		}
+		// Docker lists a port once for IPv4 and once for IPv6.
+		if m := (Mapping{p.PrivatePort, p.PublicPort}); p.PublicPort > 0 && p.Type == "tcp" && !slices.Contains(box.TCP, m) {
+			box.TCP = append(box.TCP, m)
 		}
 	}
 	slices.Sort(box.Ports)

@@ -53,3 +53,13 @@ test('the host name Docker gives is asked for by address', async () => {
   assert.equal(await byAddress('http://nas:8080/api', find), 'http://nas:8080/api');
   assert.equal(await byAddress('https://host.docker.internal/api', find), 'https://host.docker.internal/api');
 });
+
+test('how often a service is asked can be set, within limits', () => {
+  const store = new Store(':memory:');
+  store.set('connections', [{ id: 'a', service: 'x', name: 'x', sealed: '' }]);
+  const connections = new Connections(store, new Map(), Buffer.alloc(32));
+  assert.equal(connections.fastest(), 10_000);
+  assert.ok(connections.setRefresh('a', 100));
+  assert.equal(connections.fastest(), 500);
+  assert.equal(connections.setRefresh('b', 1000), false);
+});

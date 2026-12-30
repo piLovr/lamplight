@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AgentReport } from '@lamplight/schema';
-import { limitsWidget, Machines } from '../src/machines.ts';
+import { limitsWidget, Machines, reachable } from '../src/machines.ts';
 import { Store } from '../src/store.ts';
 
 const report: AgentReport = {
@@ -40,4 +40,11 @@ test('a silent server is an alert, a silent PC is not, and limits carry their ag
   const widget = limitsWidget(machines.limits(), 8_000_000);
   assert.equal(widget.level, 'warning');
   assert.match(JSON.stringify(widget), /limit\.old/);
+});
+
+test('only an address that leads to the machine is kept', () => {
+  assert.equal(reachable('::ffff:100.64.0.7'), '100.64.0.7');
+  assert.equal(reachable('172.18.0.1'), undefined);
+  assert.equal(reachable('127.0.0.1'), undefined);
+  assert.equal(reachable('fd7a::1'), '[fd7a::1]');
 });

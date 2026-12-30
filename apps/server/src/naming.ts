@@ -23,6 +23,7 @@ export const keyOf = (c: RawContainer, host = 'local') =>
 export function resolve(
   raw: RawContainer[], catalog: Service[], overrides: Record<string, Override>, history: Map<string, number[]> = new Map(),
   library?: Library,
+  host?: string,
 ): Container[] {
   const found = raw.map((c) => {
     const service = findService(catalog, c.image, c.name);
@@ -44,7 +45,7 @@ export function resolve(
   });
 
   return found.map(({ c, service, nameFrom }, i) => {
-    const key = keyOf(c);
+    const key = keyOf(c, host);
     const mine = overrides[key] ?? {};
     const icon = mine.icon ?? c.labels['lamplight.icon'];
     const iconService = icon === 'letter' ? undefined : (catalog.find((s) => s.id === icon) ?? service);

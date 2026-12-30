@@ -114,6 +114,8 @@ export interface RawContainer {
   /** Only the `lamplight.*` labels. */
   labels: Record<string, string>;
   ports: number[];
+  /** Published TCP ports and where they lead. */
+  tcp?: { private: number; public: number }[];
   /** Percent of the whole machine. */
   cpu: number;
   /** Bytes. */
@@ -130,6 +132,20 @@ export interface AgentReport {
   /** Sent by further machines. */
   system?: SystemInfo;
   limits?: Limit[];
+  /** What runs outside of Docker. */
+  processes?: Program[];
+}
+
+/** All processes of one name. */
+export interface Program {
+  name: string;
+  count: number;
+  /** Percent of the whole machine. */
+  cpu: number;
+  /** Bytes. */
+  ram: number;
+  /** Bytes per second; missing where it cannot be read. */
+  disk?: number;
 }
 
 export type ContainerAction = 'start' | 'stop' | 'restart';
@@ -167,6 +183,7 @@ export interface Container extends Omit<RawContainer, 'labels' | 'project' | 'se
 }
 
 export interface Tasks {
+  programs?: Program[];
   cpus: number;
   memory: number;
   containers: Container[];
@@ -185,7 +202,8 @@ export interface ServiceList {
     /** The folder's language file. */
     strings: Record<string, string>;
   }[];
-  connected: { id: string; service: string; name: string; error?: string }[];
+  /** `refresh` is how often it is asked while someone looks, in milliseconds. */
+  connected: { id: string; service: string; name: string; error?: string; refresh: number }[];
 }
 
 export interface VolumeInfo {
@@ -299,4 +317,6 @@ export interface Machine {
   seen?: number;
   system?: SystemInfo;
   tasks?: Tasks;
+  /** Where it calls from, if that says how to reach it. */
+  address?: string;
 }
