@@ -1,5 +1,6 @@
 // The services a person connected: their access data, polling and actions.
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,9 +12,24 @@ import type { Store } from './store.ts';
 
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
 
-const realFetch: Fetch = (url, init) =>
+/**
+ * Some services, SABnzbd among them, turn down host names they do not know but
+ * accept any IP address. So the name Docker gives the host is looked up first.
+ */
+export async function byAddress(url: string, find: (name: string) => Promise<string> = async (name) => (await lookup(name, 4)).address): Promise<string> {
+  const parsed = URL.parse(url);
+  if (parsed?.protocol !== 'http:' || parsed.hostname !== 'host.docker.internal') return url;
+  try {
+    parsed.hostname = await find(parsed.hostname);
+    return parsed.href;
+  } catch {
+    return url;
+  }
+}
+
+const realFetch: Fetch = async (url, init) =>
   // A redirect could carry a key to another host.
-  fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(8000) });
+  fetch(await byAddress(url), { ...init, redirect: 'error', signal: AbortSignal.timeout(8000) });
 
 /** What went wrong, in words that are safe to show: never the address or a key. */
 class Problem extends Error {}

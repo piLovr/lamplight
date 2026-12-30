@@ -1,3 +1,4 @@
+import { byAddress } from '../src/connections.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -44,4 +45,11 @@ test('incomplete or odd access data is refused', async () => {
   assert.equal(await connections.add('sabnzbd', '', { url: 'http://service' }), undefined);
   assert.equal(await connections.add('sabnzbd', '', { url: 'file:///etc/passwd', apiKey: 'k' }), undefined);
   assert.equal(await connections.add('nothing', '', { url: 'http://service' }), undefined);
+});
+
+test('the host name Docker gives is asked for by address', async () => {
+  const find = async () => '192.0.2.7';
+  assert.equal(await byAddress('http://host.docker.internal:8080/api?a=1', find), 'http://192.0.2.7:8080/api?a=1');
+  assert.equal(await byAddress('http://nas:8080/api', find), 'http://nas:8080/api');
+  assert.equal(await byAddress('https://host.docker.internal/api', find), 'https://host.docker.internal/api');
 });
