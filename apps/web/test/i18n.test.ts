@@ -9,6 +9,7 @@ test('every key that is used exists in the language file', () => {
   const sources = [
     file('../../server/src/demo.ts'),
     file('../../server/src/source.ts'),
+    file('../../server/src/storage.ts'),
     ...readdirSync(new URL('../src/ui/', import.meta.url)).map((f) => file(`../src/ui/${f}`)),
     file('../src/App.tsx'),
   ].join('\n');

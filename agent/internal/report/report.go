@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/pilovr/lamplight/agent/internal/history"
 )
 
 // Command is the Op of a request that sends a device command.
@@ -62,6 +64,12 @@ type drive struct {
 	commands map[string]int
 }
 
+// Sink also gets what the lines say, for the history.
+type Sink interface {
+	Active(disk string, at time.Time, who string, bytes uint64)
+	Woke(history.Wake)
+}
+
 type wake struct {
 	at    time.Time
 	disk  string
@@ -80,6 +88,8 @@ type Reporter struct {
 	wakes      []wake
 
 	OwnFiles, OwnRequests int
+	// Sink may stay nil.
+	Sink Sink
 }
 
 // New returns a reporter. A drive that was quiet for sleepAfter is assumed to
@@ -167,6 +177,9 @@ func (r *Reporter) Request(q IO) {
 		r.wakes = append(r.wakes, wake{at: q.Time, disk: q.Disk, idle: idle, first: q})
 	}
 	d.last, d.since = q.Time, q.Time
+	if r.Sink != nil {
+		r.Sink.Active(q.Disk, q.Time, q.Who, q.Bytes)
+	}
 
 	what := fmt.Sprintf("%s %s by %s", q.Disk, q.Op, q.Who)
 	if r.allow("disk|"+what, what, diskPerWin, q.Bytes, q.Time) {
@@ -207,12 +220,19 @@ func (r *Reporter) Tick(now time.Time) {
 func (r *Reporter) printWake(w wake) {
 	r.line(w.at, "WAKE   %s used again after %s of rest, first request: %s %s by %s",
 		w.disk, w.idle.Round(time.Second), w.first.Op, Size(w.first.Bytes), w.first.Who)
+	causes := []history.Cause{}
+	defer func() {
+		if r.Sink != nil {
+			r.Sink.Woke(history.Wake{Disk: w.disk, At: w.at.Unix(), Idle: int64(w.idle.Seconds()), Who: w.first.Who, Causes: causes})
+		}
+	}()
 	n := 0
 	for _, a := range r.recent {
 		if a.Time.Before(w.at.Add(-causeBefore)) || a.Time.After(w.at.Add(causeAfter)) || !slices.Contains(a.Disks, w.disk) {
 			continue
 		}
 		r.line(a.Time, "  cause?  %s %s  %s", a.Kind, a.Who, a.Path)
+		causes = append(causes, history.Cause{Kind: a.Kind, Who: a.Who, Path: a.Path})
 		if n++; n == 10 {
 			break
 		}

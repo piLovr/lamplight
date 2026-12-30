@@ -5,6 +5,10 @@ import { join } from 'node:path';
 /** A small key-value store plus the login sessions. */
 export class Store {
   #db: DatabaseSync;
+  /** For the histories, which bring their own tables. */
+  get db(): DatabaseSync {
+    return this.#db;
+  }
 
   /** `dir` is the data folder, or ':memory:' for tests. */
   constructor(dir: string) {

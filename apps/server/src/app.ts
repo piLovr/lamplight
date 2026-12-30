@@ -7,12 +7,16 @@ import fastifyWebsocket from '@fastify/websocket';
 import Fastify from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { DEFAULT_LOOK } from '@lamplight/schema';
-import type { AgentReport, ContainerAction, Settings } from '@lamplight/schema';
+import type { AgentReport, ContainerAction, Monitor, Settings, StorageReport } from '@lamplight/schema';
 import { Auth, MIN_PASSWORD, SESSION_DAYS } from './auth.ts';
 import { loadCatalog } from './catalog.ts';
 import { Connections, loadConnectors, secretKey } from './connections.ts';
 import type { DemoContainers } from './demo-containers.ts';
+import { demoStorage, demoUptime } from './demo-history.ts';
 import { Hub } from './hub.ts';
+import { StorageHistory } from './storage.ts';
+import { checkAddress, EVERY, RANGES, UptimeChecks } from './uptime.ts';
+import type { Range } from './uptime.ts';
 import { download, Library, MAX_PICTURE, SETS } from './library.ts';
 import type { IconSet } from './library.ts';
 import { liveSource } from './source.ts';
@@ -66,6 +70,25 @@ const connectionSchema = {
   },
 };
 const byte = { type: 'number', minimum: 0 };
+const word = (maxLength: number) => ({ type: 'string', maxLength });
+const rows = (maxItems: number, properties: Record<string, object>) => ({
+  type: 'array', maxItems,
+  items: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties },
+});
+const storageSchema = {
+  type: 'object', additionalProperties: false, required: ['volumes', 'raid', 'activity', 'wakes', 'minutes'],
+  properties: {
+    volumes: rows(64, { name: word(100), type: word(20), total: byte, used: byte, disks: rows(64, { name: word(40), rotational: { type: 'boolean' } }) }),
+    raid: rows(64, { name: word(40), level: word(20), members: { type: 'array', maxItems: 64, items: word(40) }, total: byte, active: byte }),
+    minutes: { type: 'array', maxItems: 2000, items: byte },
+    activity: rows(2000, { disk: word(40), minute: byte, who: word(200), bytes: byte, requests: byte }),
+    wakes: rows(2000, { disk: word(40), at: byte, idle: byte, who: word(200), causes: rows(20, { kind: word(20), who: word(200), path: word(4096) }) }),
+  },
+};
+const monitorSchema = {
+  type: 'object', additionalProperties: false, required: ['name', 'kind', 'target', 'group'],
+  properties: { name: word(80), kind: { enum: ['http', 'tcp', 'container'] }, target: word(2000), group: { enum: ['services', 'sites'] } },
+};
 const reportSchema = {
   type: 'object', required: ['cpus', 'memory', 'containers'],
   properties: {
@@ -132,6 +155,22 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   const connections = new Connections(store, await loadConnectors(services, catalog), secretKey(keyFile));
   const started = Date.now();
   const feed = () => demo && hub.report(demo.containers.report((Date.now() - started) / 1000));
+  const storage = new StorageHistory(store);
+  const uptime = demo ? demoUptime() : new UptimeChecks(store, async (m) => {
+    if (m.kind !== 'container') return checkAddress(m);
+    const c = hub.tasks()?.containers.find((x) => x.key === m.target);
+    // Without an agent nothing is known, which is not the same as down.
+    if (!c) return undefined;
+    return c.state === 'running' && !c.unhealthy ? { up: true } : { up: false, reason: c.unhealthy ? 'health check' : c.state };
+  });
+  const pretend = demo ? demoStorage() : undefined;
+  let checking = false;
+  const check = async () => {
+    if (checking) return;
+    checking = true;
+    await uptime.round().catch((error) => app.log.error(error));
+    checking = false;
+  };
   const state = () => {
     feed();
     const tasks = hub.tasks();
@@ -139,7 +178,8 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     const base = source.state(now, tasks);
     // Invented and real content are never mixed.
     const own = demo ? { widgets: [], attention: [] } : connections.state(now);
-    return { ...base, attention: [...base.attention, ...own.attention], widgets: [...base.widgets, ...own.widgets], tasks };
+    const watched = demo ? [] : [...storage.attention(), ...uptime.attention()];
+    return { ...base, attention: [...base.attention, ...watched, ...own.attention], widgets: [...base.widgets, ...own.widgets], tasks };
   };
   const app = Fastify({ logger: logger ? { level: 'warn' } : false, ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   const auth = new Auth(store);
@@ -285,6 +325,60 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     for (const push of listeners) push();
     return { ok: true };
   });
+
+  app.post<{ Body: StorageReport }>('/api/agent/storage', { schema: { body: storageSchema }, bodyLimit: 4 * 1024 * 1024 }, async (req) => {
+    storage.report(req.body);
+    return { ok: true };
+  });
+
+  app.get<{ Querystring: { range: '24h' | '7d' } }>(
+    '/api/storage', { schema: { querystring: { type: 'object', required: ['range'], properties: { range: pick('24h', '7d') } } } },
+    async (req) => {
+      feed();
+      const seconds = req.query.range === '7d' ? 7 * 86_400 : 86_400;
+      const moving = (hub.tasks()?.containers ?? []).filter((c) => c.disk > 50_000).sort((a, b) => b.disk - a.disk);
+      // Who is known by the name Docker uses; show the name a person knows.
+      const titles = new Map((hub.tasks()?.containers ?? []).map((c) => [c.name, c.title]));
+      const called = (who: string) => titles.get(who) ?? who;
+      const data = pretend ? pretend(seconds) : storage.read(seconds);
+      return {
+        ...data,
+        wakers: data.wakers.map((w) => ({ ...w, who: called(w.who) })),
+        disks: data.disks.map((d) => ({
+          ...d,
+          busy: d.busy.map((b) => ({ ...b, who: called(b.who) })),
+          wakes: d.wakes.map((w) => ({ ...w, who: called(w.who) })),
+        })),
+        now: moving.slice(0, 6).map((c) => ({ name: c.title, rate: c.disk })),
+      };
+    },
+  );
+
+  app.get<{ Querystring: { range: Range } }>(
+    '/api/uptime', { schema: { querystring: { type: 'object', required: ['range'], properties: { range: pick(...Object.keys(RANGES)) } } } },
+    async (req) => uptime.read(req.query.range),
+  );
+
+  app.post<{ Body: Omit<Monitor, 'id'> }>('/api/monitors', { schema: { body: monitorSchema } }, async (req, reply) => {
+    if (demo) return reply.code(409).send({ error: 'demo' });
+    const added = uptime.add(req.body);
+    if (!added) return reply.code(400).send({ error: 'target' });
+    void check();
+    return added;
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/monitors/:id', async (req) => {
+    uptime.remove(req.params.id);
+    return { ok: true };
+  });
+
+  // A first round at once, then every half minute.
+  if (!demo) {
+    const timer = setInterval(check, EVERY * 1000);
+    timer.unref();
+    app.addHook('onClose', async () => clearInterval(timer));
+    app.addHook('onReady', async () => void check());
+  }
 
   app.get('/api/services', async () => connections.list());
 

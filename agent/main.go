@@ -20,9 +20,11 @@ import (
 
 	"github.com/pilovr/lamplight/agent/internal/docker"
 	"github.com/pilovr/lamplight/agent/internal/drives"
+	"github.com/pilovr/lamplight/agent/internal/history"
 	"github.com/pilovr/lamplight/agent/internal/link"
 	"github.com/pilovr/lamplight/agent/internal/probe"
 	"github.com/pilovr/lamplight/agent/internal/report"
+	"github.com/pilovr/lamplight/agent/internal/volumes"
 	"github.com/pilovr/lamplight/agent/internal/who"
 )
 
@@ -175,7 +177,7 @@ func operation(op uint32) string {
 }
 
 // connect reports to Lamplight in the background, if an address is configured.
-func connect(ctx context.Context) bool {
+func connect(ctx context.Context, seen *history.Buffer) bool {
 	server := os.Getenv("LAMPLIGHT_SERVER")
 	if server == "" {
 		return false
@@ -184,6 +186,12 @@ func connect(ctx context.Context) bool {
 		Server:    server,
 		TokenFile: env("LAMPLIGHT_TOKEN_FILE", "/link/agent-token"),
 		Docker:    docker.New(env("LAMPLIGHT_DOCKER_SOCKET", "/var/run/docker.sock")),
+		History:   seen,
+		Volumes: func() (volumes.Report, error) {
+			// The agent's own mount list: the probe folders are mounted into it.
+			return volumes.Read("/proc/self/mountinfo", env("LAMPLIGHT_SYS", "/sys"),
+				env("LAMPLIGHT_VOLUMES", "/host/volumes"), "/proc/mdstat")
+		},
 	}
 	go l.Run(ctx)
 	log.Printf("reporting containers to %s", server)
@@ -193,8 +201,9 @@ func connect(ctx context.Context) bool {
 func run() error {
 	stopped, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	connected := connect(stopped)
-	err := watchDrives(stopped)
+	seen := history.New()
+	connected := connect(stopped, seen)
+	err := watchDrives(stopped, seen)
 	// Each source can fail alone: without drive watching the containers are
 	// still reported.
 	if err != nil && connected {
@@ -205,7 +214,7 @@ func run() error {
 	return err
 }
 
-func watchDrives(stopped context.Context) error {
+func watchDrives(stopped context.Context, seen *history.Buffer) error {
 	c, err := readConfig()
 	if err != nil {
 		return err
@@ -225,6 +234,7 @@ func watchDrives(stopped context.Context) error {
 	defer p.Close()
 
 	r := report.New(os.Stdout, c.sleepAfter, time.Now())
+	r.Sink = seen
 	if err := apply(p, w, r); err != nil {
 		return fmt.Errorf("set what to watch: %w", err)
 	}
@@ -289,6 +299,7 @@ func watchDrives(stopped context.Context) error {
 			r.File(report.Access{Time: now, Kind: kind, Who: caller(names, e), Path: fs.HostPath(e.Path), Disks: w.diskNames(fs)})
 		case now := <-tick.C:
 			r.Tick(now)
+			seen.Watching(now)
 		case <-rescan.C:
 			next, err := scan(c)
 			if err != nil {

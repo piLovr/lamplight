@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/pilovr/lamplight/agent/internal/docker"
+	"github.com/pilovr/lamplight/agent/internal/history"
+	"github.com/pilovr/lamplight/agent/internal/volumes"
 )
 
 const (
@@ -27,6 +29,9 @@ type Link struct {
 	Server    string
 	TokenFile string
 	Docker    *docker.Client
+	History   *history.Buffer
+	// Volumes reads how full the volumes are.
+	Volumes func() (volumes.Report, error)
 
 	http http.Client
 }
@@ -79,6 +84,7 @@ func (l *Link) Run(ctx context.Context) {
 	watched := make(chan bool)
 	now := make(chan struct{}, 1)
 	go l.report(ctx, watched, now)
+	go l.storage(ctx)
 
 	seen, failing := false, false
 	for ctx.Err() == nil {
@@ -121,6 +127,36 @@ func (l *Link) Run(ctx context.Context) {
 			case <-ctx.Done():
 			}
 		}
+	}
+}
+
+// storage sends the state of the volumes and the drive history once a minute.
+// What cannot be delivered is kept for the next time.
+func (l *Link) storage(ctx context.Context) {
+	failing := false
+	tick := time.NewTimer(5 * time.Second)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		state, err := l.Volumes()
+		if err == nil {
+			batch := l.History.Take(2000)
+			body := struct {
+				volumes.Report
+				history.Batch
+			}{state, batch}
+			if err = l.call(ctx, "POST", "/api/agent/storage", body, nil); err != nil {
+				l.History.Return(batch)
+			}
+		}
+		if err != nil && !failing {
+			log.Printf("MISSING storage report: %v", err)
+		}
+		failing = err != nil
+		tick.Reset(time.Minute)
 	}
 }
 

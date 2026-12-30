@@ -47,6 +47,10 @@ services:
       - /proc/1/mountinfo:/host/mountinfo:ro
       - /sys/fs/cgroup:/host/cgroup:ro
       - ${DOCKER_DATA:-/var/lib/docker}/containers:/host/containers:ro
+      # How full a volume is: mount one empty folder of each volume below
+      # /host/volumes. Only the sizes are read, never a file.
+      # - /mnt/big/.lamplight:/host/volumes/big:ro
+      # - /mnt/fast/.lamplight:/host/volumes/fast:ro
     logging:
       driver: json-file
       options:

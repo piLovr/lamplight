@@ -178,3 +178,78 @@ export interface ServiceList {
   }[];
   connected: { id: string; service: string; name: string; error?: string }[];
 }
+
+export interface VolumeInfo {
+  name: string;
+  type: string;
+  total: number;
+  used: number;
+  disks: { name: string; rotational: boolean }[];
+  raid?: { level: string; total: number; active: number };
+}
+
+/** What the agent sends about the drives. */
+export interface StorageReport {
+  volumes: Omit<VolumeInfo, 'raid'>[];
+  raid: { name: string; level: string; members: string[]; total: number; active: number }[];
+  activity: { disk: string; minute: number; who: string; bytes: number; requests: number }[];
+  wakes: { disk: string; at: number; idle: number; who: string; causes: { kind: string; who: string; path: string }[] }[];
+  /** Minutes in which the drives were watched. */
+  minutes: number[];
+}
+
+export interface Storage {
+  /** Unix seconds. */
+  from: number;
+  to: number;
+  volumes: VolumeInfo[];
+  disks: {
+    name: string;
+    /** Stretches with requests, and who asked most. */
+    busy: { from: number; to: number; who: string }[];
+    wakes: { at: number; idle: number; who: string; causes: { kind: string; who: string; path: string }[] }[];
+  }[];
+  wakers: { who: string; count: number }[];
+  /** Stretches in which no agent reported, since the first report. */
+  gaps: { from: number; to: number }[];
+  /** Containers moving data right now, in bytes per second. */
+  now: { name: string; rate: number }[];
+}
+
+export type MonitorKind = 'http' | 'tcp' | 'container';
+
+export interface Monitor {
+  id: string;
+  name: string;
+  kind: MonitorKind;
+  /** An address, host:port, or a container. */
+  target: string;
+  group: 'services' | 'sites';
+}
+
+export interface MonitorState extends Monitor {
+  /** Missing while nothing is known. */
+  up?: boolean;
+  ms?: number;
+  /** 0 to 100 */
+  percent?: number;
+  average?: number;
+  slowest?: number;
+  /** Equal stretches of the range: share of good checks and response time. */
+  buckets: { up: number | null; ms: number | null }[];
+}
+
+export interface Outage {
+  monitor: string;
+  name: string;
+  from: number;
+  to?: number;
+  reason: string;
+}
+
+export interface Uptime {
+  from: number;
+  to: number;
+  monitors: MonitorState[];
+  outages: Outage[];
+}

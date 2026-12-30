@@ -8,6 +8,8 @@ import type { Page } from './ui/Header.tsx';
 import { Login } from './ui/Login.tsx';
 import { Overview } from './ui/Overview.tsx';
 import { Services } from './ui/Services.tsx';
+import { Storage } from './ui/Storage.tsx';
+import { Uptime } from './ui/Uptime.tsx';
 import { Tasks } from './ui/Tasks.tsx';
 import { Wallpaper } from './ui/Wallpaper.tsx';
 
@@ -109,6 +111,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           {failed && <p role="alert" className="notice">{t('error.failed')}</p>}
           {page === 'tasks' ? (
             state && <Tasks tasks={state.tasks} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
+          ) : page === 'storage' ? (
+            <Storage />
+          ) : page === 'uptime' ? (
+            <Uptime containers={state?.tasks?.containers ?? []} />
           ) : page === 'services' ? (
             <Services />
           ) : page !== 'overview' ? (

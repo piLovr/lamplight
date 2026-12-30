@@ -1,8 +1,20 @@
 # The agent
 
 `lamplight-agent` reports the containers to the dashboard and tells which container, path and drive are involved
-whenever a spinning drive is used; the latter it writes to its log for now. With the dashboard, use the
-[`compose.yaml`](../compose.yaml) in the root folder. The rest of this page is about running it on its own.
+whenever a spinning drive is used. It writes that to its log, and with the dashboard it also sends it to the
+Storage page once a minute. Use the [`compose.yaml`](../compose.yaml) in the root folder then.
+
+## Volumes and RAID
+
+For how full a volume is, mount one empty folder of each volume into the agent below `/host/volumes`:
+
+    - /mnt/big/.lamplight:/host/volumes/big:ro
+
+The name after `/host/volumes/` is what the Storage page shows. The agent asks the file system for its sizes and reads
+`/proc/mdstat` for the RAID arrays. The kernel answers both from memory, so this does not wake a sleeping drive.
+Without such a folder the page says that no volume is measured.
+
+The rest of this page is about running the agent on its own.
 
 ## Requirements
 
@@ -47,7 +59,7 @@ mapping is visible only when the file is opened and when the drive is used.
 ## What it may do
 
 It runs with two capabilities, `BPF` and `PERFMON`, without network, with a read-only root file system and without
-the Docker socket. It only observes. It reads the list of mounts, the cgroup tree and Docker's container folder, and
+the Docker socket. It only observes (with the dashboard, see `compose.yaml` for what it additionally gets). It reads the list of mounts, the cgroup tree and Docker's container folder, and
 takes nothing but the names from the latter. The watched drives are not mounted into the container.
 
 If the log says that loading or attaching the programs is not permitted, your kernel is stricter than usual. Please
