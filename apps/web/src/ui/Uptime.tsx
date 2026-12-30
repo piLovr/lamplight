@@ -55,6 +55,20 @@ export function Uptime({ containers }: { containers: Tasks['containers'] }) {
   const average = known.length ? known.reduce((a, m) => a + m.percent!, 0) / known.length : undefined;
   const current = data.monitors.find((m) => m.id === selected) ?? data.monitors[0];
 
+  // Running containers that nothing watches yet need no typing at all.
+  const unchecked = containers
+    .filter((c) => c.state === 'running' && !data.monitors.some((m) => m.kind === 'container' && m.target === c.key))
+    .sort((a, b) => Number(!!b.known) - Number(!!a.known) || a.title.localeCompare(b.title));
+  const watch = async (list: Tasks['containers']) => {
+    setMessage('');
+    try {
+      for (const c of list) await api.addMonitor({ kind: 'container', target: c.key, name: c.title, group: 'services' });
+    } catch {
+      setMessage(t('uptime.refused'));
+    }
+    reload();
+  };
+
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -120,6 +134,16 @@ export function Uptime({ containers }: { containers: Tasks['containers'] }) {
               </section>
             );
           })}
+          {unchecked.length > 0 && (
+            <section className="pn">
+              <h2 className="h2">{t('uptime.found')}</h2>
+              <p className="mu sm">{t('uptime.foundHelp')}</p>
+              <div className="chips">
+                <button className="b p" onClick={() => watch(unchecked)}>{t('uptime.addAll', { count: unchecked.length })}</button>
+                {unchecked.map((c) => <button key={c.key} className="chip" aria-label={`${t('uptime.add')} ${c.title}`} onClick={() => watch([c])}>+ {c.title}</button>)}
+              </div>
+            </section>
+          )}
           <section className="pn">
             <h2 className="h2">{t('uptime.add')}</h2>
             {message && <p role="alert" className="notice">{message}</p>}
