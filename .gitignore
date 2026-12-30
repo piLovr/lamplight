@@ -1,0 +1,12 @@
+# Reference material about the first user's own homelab. Never commit it.
+private/
+
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.sqlite*
+coverage/
+.DS_Store
+START.md
