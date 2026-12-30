@@ -1,0 +1,4 @@
+{
+  "/igdupnp/control/WANCommonIFC1": "<s:Envelope><s:Body><NewByteSendRate>125000</NewByteSendRate><NewByteReceiveRate>5000000</NewByteReceiveRate></s:Body></s:Envelope>",
+  "/igdupnp/control/WANIPConn1": "<s:Envelope><s:Body><NewConnectionStatus>Connected</NewConnectionStatus></s:Body></s:Envelope>"
+}

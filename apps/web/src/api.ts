@@ -1,7 +1,10 @@
-import type { ContainerAction, Override, Settings, State } from '@lamplight/schema';
+import type { ContainerAction, Override, ServiceList, Settings, State } from '@lamplight/schema';
 
 /** `null` returns a field to automatic. */
 export type Changes = Record<string, { [K in keyof Override]?: string | null }>;
+
+export type IconSet = 'brand' | 'mdi' | 'own';
+export interface IconChoice { id: string; name: string; logo: string }
 
 export class ApiError extends Error {
   status: number;
@@ -17,6 +20,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   const res = await fetch(url, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    // An empty body with a JSON type would be refused.
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -33,6 +37,12 @@ export const api = {
   saveSettings: (settings: Settings) => call('PUT', '/api/settings', settings),
   container: (id: string, action: ContainerAction) => call('POST', `/api/containers/${encodeURIComponent(id)}/${action}`),
   override: (changes: Changes) => call('PUT', '/api/containers/overrides', changes),
+  icons: (set: IconSet, q: string) => call<{ total: number; icons: IconChoice[] }>('GET', `/api/icons?set=${set}&q=${encodeURIComponent(q)}`),
+  addPicture: (body: { name?: string; data?: string; url?: string }) => call<{ id: string; logo: string }>('POST', '/api/icons/own', body),
+  services: () => call<ServiceList>('GET', '/api/services'),
+  connect: (service: string, name: string, fields: Record<string, string>) =>
+    call<{ id: string; error?: string }>('POST', '/api/connections', { service, name, fields }),
+  disconnect: (id: string) => call('DELETE', `/api/connections/${encodeURIComponent(id)}`),
   act: (target: string, action: string) => call('POST', `/api/actions/${encodeURIComponent(target)}/${encodeURIComponent(action)}`),
 };
 

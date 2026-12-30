@@ -1,0 +1,9 @@
+{
+  "url": "Address",
+  "token": "Long-lived access token",
+  "entities": "Entities to show, separated by commas",
+  "switches": "Switches",
+  "on": "on",
+  "turnOn": "Turn on",
+  "turnOff": "Turn off"
+}

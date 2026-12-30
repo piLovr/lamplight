@@ -2,6 +2,7 @@
 import type { AgentCommand, AgentReport, ContainerAction, Override, Tasks } from '@lamplight/schema';
 import { logoUrl } from './catalog.ts';
 import type { Service } from './catalog.ts';
+import type { Library } from './library.ts';
 import { resolve } from './naming.ts';
 import type { Store } from './store.ts';
 
@@ -12,6 +13,7 @@ const STALE = 150_000;
 export class Hub {
   #store: Store;
   #catalog: Service[];
+  #library?: Library;
   #report?: AgentReport;
   #at = 0;
   #history = new Map<string, number[]>();
@@ -19,7 +21,8 @@ export class Hub {
   #wake = new Set<() => void>();
   #watchers = 0;
 
-  constructor(store: Store, catalog: Service[]) {
+  constructor(store: Store, catalog: Service[], library?: Library) {
+    this.#library = library;
     this.#store = store;
     this.#catalog = catalog;
   }
@@ -37,7 +40,7 @@ export class Hub {
     return {
       cpus: this.#report.cpus,
       memory: this.#report.memory,
-      containers: resolve(this.#report.containers, this.#catalog, this.overrides(), this.#history),
+      containers: resolve(this.#report.containers, this.#catalog, this.overrides(), this.#history, this.#library),
       library: this.#catalog.filter((s) => s.logo).map((s) => ({ id: s.id, name: s.name, logo: logoUrl(s)! })),
     };
   }

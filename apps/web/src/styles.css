@@ -251,3 +251,18 @@ body{margin:0;background:#10100f}
 
 .ls .ic.img:has(img[src$="#dark"]){background:#e9e7e0}
 .ls .logos button:has(img[src$="#dark"]){background:#e9e7e0}
+
+.services{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.ls .services button{display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;background:var(--up);text-align:left}
+.ls .services button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ice)}
+.connect{display:flex;flex-direction:column;gap:12px;max-width:480px;margin-top:16px}
+.connect label{display:flex;flex-direction:column;gap:4px}
+.connected{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ln)}
+.connected .grow{flex:1;min-width:0}
+
+.mono{display:block;width:22px;height:22px;background:currentColor;mask-size:contain;mask-repeat:no-repeat;mask-position:center}
+.logos .mono{width:26px;height:26px}
+.ls .ic.img:has(.mono){color:var(--ink)}
+.picker{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.picker .logos{margin-top:0;max-height:200px}
+.picker .add{display:flex;gap:8px}.picker .add .fld{flex:1;min-width:0}

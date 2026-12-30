@@ -1,0 +1,8 @@
+{
+  "url": "Address, for example http://fritz.box:49000",
+  "traffic": "Traffic",
+  "rates": "Mbit/s down, {up} up",
+  "since": "earlier",
+  "offline": "No internet connection",
+  "offlineText": "The Fritzbox says it is not connected"
+}

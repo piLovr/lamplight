@@ -166,3 +166,15 @@ export interface Tasks {
   /** Logos that can be chosen. */
   library: { id: string; name: string; logo: string }[];
 }
+
+export interface ServiceList {
+  available: {
+    id: string;
+    name: string;
+    logo?: string;
+    fields: { id: string; secret?: boolean; optional?: boolean }[];
+    /** The folder's language file. */
+    strings: Record<string, string>;
+  }[];
+  connected: { id: string; service: string; name: string; error?: string }[];
+}

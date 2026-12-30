@@ -10,8 +10,11 @@ import { DEFAULT_LOOK } from '@lamplight/schema';
 import type { AgentReport, ContainerAction, Settings } from '@lamplight/schema';
 import { Auth, MIN_PASSWORD, SESSION_DAYS } from './auth.ts';
 import { loadCatalog } from './catalog.ts';
+import { Connections, loadConnectors, secretKey } from './connections.ts';
 import type { DemoContainers } from './demo-containers.ts';
 import { Hub } from './hub.ts';
+import { download, Library, MAX_PICTURE, SETS } from './library.ts';
+import type { IconSet } from './library.ts';
 import { liveSource } from './source.ts';
 import type { Source } from './source.ts';
 import type { Store } from './store.ts';
@@ -53,6 +56,13 @@ const overridesSchema = {
       name: text(80), group: text(80), icon: text(64),
       color: { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^#[0-9a-f]{6}$' }] },
     },
+  },
+};
+const connectionSchema = {
+  type: 'object', required: ['service', 'name', 'fields'], additionalProperties: false,
+  properties: {
+    service: { type: 'string', maxLength: 64 }, name: { type: 'string', maxLength: 80 },
+    fields: { type: 'object', maxProperties: 10, additionalProperties: { type: 'string', maxLength: 2000 } },
   },
 };
 const byte = { type: 'number', minimum: 0 };
@@ -101,6 +111,10 @@ export interface Options {
   demo?: { source: Source; containers: DemoContainers };
   /** Folder with one folder per service. */
   services: string;
+  /** Where the key for stored access data lives. Without it, a passing one. */
+  keyFile?: string;
+  /** Folders of the big icon libraries and of added pictures. */
+  icons?: { brand?: string; mdi?: string; own?: string };
   /** Without it, no agent can connect. */
   token?: string;
   /** Folder with the built interface. */
@@ -110,16 +124,22 @@ export interface Options {
   logger?: boolean;
 }
 
-export async function buildApp({ store, demo, services, token, web, interval = 2000, logger = false }: Options) {
+export async function buildApp({ store, demo, services, keyFile, icons = {}, token, web, interval = 2000, logger = false }: Options) {
   const catalog = loadCatalog(services);
-  const hub = new Hub(store, catalog);
+  const library = new Library(icons);
+  const hub = new Hub(store, catalog, library);
   const source = demo?.source ?? liveSource(hub);
+  const connections = new Connections(store, await loadConnectors(services, catalog), secretKey(keyFile));
   const started = Date.now();
   const feed = () => demo && hub.report(demo.containers.report((Date.now() - started) / 1000));
   const state = () => {
     feed();
     const tasks = hub.tasks();
-    return { ...source.state(Date.now(), tasks), tasks };
+    const now = Date.now();
+    const base = source.state(now, tasks);
+    // Invented and real content are never mixed.
+    const own = demo ? { widgets: [], attention: [] } : connections.state(now);
+    return { ...base, attention: [...base.attention, ...own.attention], widgets: [...base.widgets, ...own.widgets], tasks };
   };
   const app = Fastify({ logger: logger ? { level: 'warn' } : false, ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   const auth = new Auth(store);
@@ -221,10 +241,65 @@ export async function buildApp({ store, demo, services, token, web, interval = 2
     return reply.send(createReadStream(join(services, service.id, service.logo)));
   });
 
+  app.get<{ Querystring: { q?: string; set: IconSet } }>(
+    '/api/icons',
+    { schema: { querystring: { type: 'object', required: ['set'], properties: { q: { type: 'string', maxLength: 60 }, set: pick(...SETS) } } } },
+    async (req) => library.search(req.query.q ?? '', req.query.set),
+  );
+
+  app.post<{ Body: { name?: string; data?: string; url?: string } }>(
+    '/api/icons/own',
+    {
+      schema: {
+        body: {
+          type: 'object', additionalProperties: false,
+          properties: { name: { type: 'string', maxLength: 200 }, data: { type: 'string', maxLength: Math.ceil(MAX_PICTURE / 3) * 4 }, url: { type: 'string', maxLength: 2000 } },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { name, data, url } = req.body;
+      const bytes = data ? Buffer.from(data, 'base64') : url ? await download(url) : undefined;
+      const id = bytes && library.add(bytes, name || url?.split('/').at(-1) || '');
+      return id ? { id, logo: library.url(id) } : reply.code(400).send({ error: 'picture' });
+    },
+  );
+
+  app.get<{ Params: { set: string; name: string } }>('/icons/:set/:name', async (req, reply) => {
+    // Added pictures are the owner's own; the rest is public software.
+    if (req.params.set === 'own' && !auth.valid(req.cookies[COOKIE])) return reply.code(401).send({ error: 'login' });
+    const file = library.file(req.params.set, req.params.name);
+    if (!file) return reply.code(404).send({ error: 'unknown' });
+    reply.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    reply.header('cache-control', 'private, max-age=86400');
+    reply.type(file.type);
+    return reply.send(createReadStream(file.path));
+  });
+
   const listeners = new Set<() => void>();
 
   app.post<{ Params: { target: string; action: string } }>('/api/actions/:target/:action', async (req, reply) => {
-    if (!source.run(req.params.target, req.params.action)) return reply.code(404).send({ error: 'unknown' });
+    const own = await connections.run(req.params.target, req.params.action);
+    if (own === 'failed') return reply.code(502).send({ error: 'service' });
+    if (own === 'unknown' && !source.run(req.params.target, req.params.action)) return reply.code(404).send({ error: 'unknown' });
+    for (const push of listeners) push();
+    return { ok: true };
+  });
+
+  app.get('/api/services', async () => connections.list());
+
+  app.post<{ Body: { service: string; name: string; fields: Record<string, string> } }>(
+    '/api/connections', { schema: { body: connectionSchema } }, async (req, reply) => {
+      if (demo) return reply.code(409).send({ error: 'demo' });
+      const added = await connections.add(req.body.service, req.body.name, req.body.fields);
+      if (!added) return reply.code(400).send({ error: 'fields' });
+      for (const push of listeners) push();
+      return added;
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>('/api/connections/:id', async (req) => {
+    connections.remove(req.params.id);
     for (const push of listeners) push();
     return { ok: true };
   });

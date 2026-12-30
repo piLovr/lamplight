@@ -1,0 +1,9 @@
+{
+  "url": "Address",
+  "apiKey": "API key",
+  "queue": "Queue",
+  "paused": "paused",
+  "left": "{count} left",
+  "pause": "Pause",
+  "resume": "Resume"
+}

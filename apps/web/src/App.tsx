@@ -1,12 +1,13 @@
 import type { Settings, State } from '@lamplight/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, live } from './api.ts';
-import { t } from './i18n.ts';
+import { addStrings, t } from './i18n.ts';
 import { Customize } from './ui/Customize.tsx';
 import { Header, PAGES } from './ui/Header.tsx';
 import type { Page } from './ui/Header.tsx';
 import { Login } from './ui/Login.tsx';
 import { Overview } from './ui/Overview.tsx';
+import { Services } from './ui/Services.tsx';
 import { Tasks } from './ui/Tasks.tsx';
 import { Wallpaper } from './ui/Wallpaper.tsx';
 
@@ -41,7 +42,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const pending = useRef<Settings>(undefined);
 
   useEffect(() => {
-    api.settings().then(setSettings, onLogout);
+    // The strings of the services have to be there before their widgets.
+    Promise.all([api.settings(), api.services()]).then(([next, list]) => {
+      for (const s of list.available) addStrings(s.id, s.strings);
+      setSettings(next);
+    }, onLogout);
     return live(setState, setConnected, onLogout);
   }, [onLogout]);
 
@@ -104,6 +109,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           {failed && <p role="alert" className="notice">{t('error.failed')}</p>}
           {page === 'tasks' ? (
             state && <Tasks tasks={state.tasks} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
+          ) : page === 'services' ? (
+            <Services />
           ) : page !== 'overview' ? (
             <>
               <h1 className="h1">{t(`nav.${page}`)}</h1>

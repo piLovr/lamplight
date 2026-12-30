@@ -1,0 +1,9 @@
+{
+  "url": "Address",
+  "apiKey": "API key",
+  "open": "Open",
+  "waiting": "open",
+  "from": "From {name}",
+  "approve": "Approve",
+  "decline": "Decline"
+}

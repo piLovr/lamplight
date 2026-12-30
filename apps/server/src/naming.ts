@@ -3,6 +3,7 @@
 import type { Container, Override, RawContainer } from '@lamplight/schema';
 import { findService, logoUrl, repository } from './catalog.ts';
 import type { Service } from './catalog.ts';
+import type { Library } from './library.ts';
 
 const GREY = '#c4c9d4';
 /** Images that say how something runs, not what it is. */
@@ -21,6 +22,7 @@ export const keyOf = (c: RawContainer, host = 'local') =>
 
 export function resolve(
   raw: RawContainer[], catalog: Service[], overrides: Record<string, Override>, history: Map<string, number[]> = new Map(),
+  library?: Library,
 ): Container[] {
   const found = raw.map((c) => {
     const service = findService(catalog, c.image, c.name);
@@ -46,6 +48,10 @@ export function resolve(
     const mine = overrides[key] ?? {};
     const icon = mine.icon ?? c.labels['lamplight.icon'];
     const iconService = icon === 'letter' ? undefined : (catalog.find((s) => s.id === icon) ?? service);
+    const image = repository(c.image).split('/').at(-1)!;
+    // Chosen from the library, else from the catalog, else by the image's name.
+    const logo = icon === 'letter' ? undefined
+      : (library?.url(icon) ?? logoUrl(iconService) ?? (GENERIC.has(image) ? undefined : library?.brandFor(image)));
     const { labels, project, service: _composeService, ...rest } = c;
     return {
       ...rest,
@@ -55,7 +61,7 @@ export function resolve(
       group: mine.group ?? labels['lamplight.group'] ?? (project ? humanize(project) : ''),
       kind: service?.kind ?? 'other',
       color: mine.color ?? iconService?.color ?? service?.color ?? GREY,
-      logo: logoUrl(iconService),
+      logo,
       nameFrom: mine.name ? 'you' : nameFrom,
       history: history.get(c.id) ?? [],
     };

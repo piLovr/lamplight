@@ -2,7 +2,12 @@ import type { Text } from '@lamplight/schema';
 import en from './locales/en.json';
 
 // English is the default; another language is one more file next to it.
-const strings: Record<string, string> = en;
+const strings: Record<string, string> = { ...en };
+
+/** Each service brings its own strings; they live under its name. */
+export function addStrings(service: string, extra: Record<string, string>) {
+  for (const [key, text] of Object.entries(extra)) strings[`svc.${service}.${key}`] = text;
+}
 
 export type Key = keyof typeof en;
 

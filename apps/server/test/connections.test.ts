@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { loadCatalog } from '../src/catalog.ts';
+import { Connections, loadConnectors, secretKey } from '../src/connections.ts';
+import type { Fetch } from '../src/connections.ts';
+import { Store } from '../src/store.ts';
+
+const dir = fileURLToPath(new URL('../../../services', import.meta.url));
+const connectors = await loadConnectors(dir, loadCatalog(dir));
+const queue = { queue: { paused: false, kbpersec: '0', noofslots: 0, slots: [] } };
+
+test('secrets are stored encrypted and never listed', async () => {
+  const store = new Store(':memory:');
+  const request: Fetch = async () => new Response(JSON.stringify(queue));
+  const connections = new Connections(store, connectors, secretKey(), request);
+  const added = await connections.add('sabnzbd', '', { url: 'http://service', apiKey: 'very-secret' });
+  assert.equal(added!.error, undefined);
+  assert.ok(!JSON.stringify(store.get('connections')).includes('very-secret'));
+  assert.ok(!JSON.stringify(connections.list()).includes('very-secret'));
+  assert.equal(connections.state(Date.now()).widgets[0]!.title, 'SABnzbd');
+  assert.equal(await connections.run(added!.id, 'pause'), 'ok');
+  assert.equal(await connections.run(added!.id, 'delete'), 'unknown');
+  connections.remove(added!.id);
+  assert.equal(connections.state(Date.now()).widgets.length, 0);
+});
+
+test('a service that fails says so, without address or key', async () => {
+  const request: Fetch = async (url) => {
+    if (url.startsWith('http://down')) throw new Error(`cannot reach ${url}`);
+    return new Response(JSON.stringify(queue));
+  };
+  const connections = new Connections(new Store(':memory:'), connectors, secretKey(), request);
+  await connections.add('sabnzbd', 'Good', { url: 'http://up', apiKey: 'k' });
+  const bad = await connections.add('sabnzbd', 'Bad', { url: 'http://down', apiKey: 'very-secret' });
+  assert.equal(bad!.error, 'no answer');
+  const { widgets } = connections.state(Date.now());
+  assert.deepEqual(widgets.map((w) => w.level), [undefined, 'warning']);
+  assert.ok(!JSON.stringify(widgets).includes('very-secret'));
+});
+
+test('incomplete or odd access data is refused', async () => {
+  const connections = new Connections(new Store(':memory:'), connectors, secretKey());
+  assert.equal(await connections.add('sabnzbd', '', { url: 'http://service' }), undefined);
+  assert.equal(await connections.add('sabnzbd', '', { url: 'file:///etc/passwd', apiKey: 'k' }), undefined);
+  assert.equal(await connections.add('nothing', '', { url: 'http://service' }), undefined);
+});

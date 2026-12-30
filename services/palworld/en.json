@@ -1,0 +1,7 @@
+{
+  "url": "Address of the REST API, port 8212 by default",
+  "password": "Admin password",
+  "players": "Players",
+  "of": "of {max} players, {fps} FPS",
+  "level": "level {level}"
+}

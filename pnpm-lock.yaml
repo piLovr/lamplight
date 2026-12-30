@@ -199,6 +199,9 @@ importers:
       '@lamplight/schema':
         specifier: workspace:*
         version: link:../../packages/schema
+      '@mdi/svg':
+        specifier: 7.4.47
+        version: 7.4.47
       fastify:
         specifier: ^5.12.10
         version: 5.12.10
@@ -296,6 +299,9 @@ packages:
   '@lukeed/ms@2.0.2':
     resolution: {integrity: sha512-9I2Zn6+NJLfaGoz9jN3lpwDgAYvfGeNYdbAIjJOqzs4Tpc+VU3Jqq4IofSUBKajiDS8k9fZIg18/z13mpk1bsA==}
     engines: {node: '>=8'}
+
+  '@mdi/svg@7.4.47':
+    resolution: {integrity: sha512-WQ2gDll12T9WD34fdRFgQVgO8bag3gavrAgJ0frN4phlwdJARpE6gO1YvLEMJR0KKgoc+/Ea/A0Pp11I00xBvw==}
 
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
@@ -1069,6 +1075,8 @@ snapshots:
   '@isaacs/nonrecursive-glob-match@1.1.14': {}
 
   '@lukeed/ms@2.0.2': {}
+
+  '@mdi/svg@7.4.47': {}
 
   '@oxc-project/types@0.164.0': {}
 

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { agentToken, buildApp } from './app.ts';
 import { DemoContainers } from './demo-containers.ts';
 import { Demo } from './demo.ts';
+import { mdiFolder } from './library.ts';
 import { Store } from './store.ts';
 
 const env = process.env;
@@ -14,6 +15,8 @@ const app = await buildApp({
   store,
   demo: demo ? { source: new Demo(), containers: new DemoContainers() } : undefined,
   services: env.LAMPLIGHT_SERVICES || local('../../../services'),
+  keyFile: join(data, 'secret.key'),
+  icons: { brand: env.LAMPLIGHT_ICONS || local('../../../icons/brands'), mdi: mdiFolder(), own: join(data, 'icons') },
   token: demo ? undefined : agentToken(env.LAMPLIGHT_TOKEN_FILE || join(data, 'agent-token')),
   web: env.LAMPLIGHT_WEB || local('../../web/dist'),
   logger: true,

@@ -6,6 +6,11 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/schema/package.json packages/schema/
 
+FROM alpine:3 AS icons
+RUN apk add --no-cache git
+COPY scripts/fetch-icons.sh .
+RUN sh fetch-icons.sh /icons
+
 FROM base AS web
 RUN pnpm install --frozen-lockfile
 COPY packages packages
@@ -22,6 +27,7 @@ COPY packages/schema/src packages/schema/src
 COPY apps/server/src apps/server/src
 COPY --from=web /app/apps/web/dist apps/web/dist
 COPY services services
+COPY --from=icons /icons icons/brands
 RUN mkdir /data /link && chown node:node /data /link
 ENV NODE_ENV=production LAMPLIGHT_DATA=/data
 USER node

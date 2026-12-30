@@ -1,0 +1,22 @@
+{
+  "/api/tokens": {
+    "token": "abc"
+  },
+  "/api/nginx/proxy-hosts": [
+    {
+      "domain_names": [
+        "media.example.net"
+      ],
+      "forward_host": "app",
+      "forward_port": 80,
+      "enabled": true
+    }
+  ],
+  "/api/nginx/certificates": [
+    {
+      "id": 1,
+      "nice_name": "media.example.net",
+      "expires_on": "2027-01-06T00:00:00Z"
+    }
+  ]
+}

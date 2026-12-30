@@ -1,0 +1,25 @@
+{
+  "/api/v3/queue": {
+    "totalRecords": 1,
+    "records": [
+      {
+        "title": "Northern.Light.S02E05",
+        "size": 1000,
+        "sizeleft": 250,
+        "trackedDownloadStatus": "warning"
+      }
+    ]
+  },
+  "/api/v3/calendar": [
+    {
+      "title": "The Harbour",
+      "seasonNumber": 2,
+      "episodeNumber": 6,
+      "airDateUtc": "2027-01-03T20:00:00Z",
+      "series": {
+        "title": "Northern Light"
+      },
+      "digitalRelease": "2027-01-05T00:00:00Z"
+    }
+  ]
+}

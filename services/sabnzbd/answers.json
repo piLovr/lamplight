@@ -1,0 +1,16 @@
+{
+  "/api": {
+    "queue": {
+      "paused": false,
+      "kbpersec": "41200.0",
+      "noofslots": 1,
+      "slots": [
+        {
+          "filename": "Small Kitchen S01E08",
+          "sizeleft": "2.3 GB",
+          "percentage": "40"
+        }
+      ]
+    }
+  }
+}

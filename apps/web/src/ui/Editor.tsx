@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import type { Changes } from '../api.ts';
 import { t } from '../i18n.ts';
 import { Icon } from './Icon.tsx';
+import { IconPicker } from './IconPicker.tsx';
 
 const COLORS = ['#ff9b8a', '#ffb27a', '#ffcf53', '#a6dd8e', '#5fd6b8', '#6ac9ff', '#a9b8ff', '#d2abfa', '#f4a0d2', '#d3d1ca'];
 
@@ -25,12 +26,12 @@ export function Editor({ container: c, library, groups, icons, onSave, onClose }
   const [icon, setIcon] = useState<string | null>();
   const [color, setColor] = useState<string | null>();
   const [tab, setTab] = useState<'auto' | 'library' | 'letter'>('auto');
-  const [search, setSearch] = useState('');
+  const [picked, setPicked] = useState<string>();
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
   }, []);
 
-  const logo = icon === undefined ? c.logo : icon === 'letter' ? undefined : (library.find((l) => l.id === icon)?.logo ?? c.logo);
+  const logo = icon === undefined ? c.logo : icon === 'letter' ? undefined : (picked ?? c.logo);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -68,18 +69,7 @@ export function Editor({ container: c, library, groups, icons, onSave, onClose }
             {chip(tab === 'library', t('editor.library'), () => setTab('library'))}
             {chip(tab === 'letter', t('editor.letter'), () => { setTab('letter'); setIcon('letter'); })}
           </div>
-          {tab === 'library' && (
-            <>
-              <input className="fld" aria-label={t('editor.search')} placeholder={t('editor.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-              <div className="logos">
-                {library.filter((l) => l.name.toLowerCase().includes(search.toLowerCase())).map((l) => (
-                  <button type="button" key={l.id} title={l.name} aria-label={l.name} aria-pressed={icon === l.id} onClick={() => setIcon(l.id)}>
-                    <img src={l.logo} alt="" />
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+          {tab === 'library' && <IconPicker services={library} chosen={icon ?? undefined} onPick={(id, url) => { setIcon(id); setPicked(url); }} />}
         </div>
         <div>
           <div className="label">{t('editor.color')}</div>

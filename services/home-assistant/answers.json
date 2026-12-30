@@ -1,0 +1,22 @@
+{
+  "/api/states": [
+    {
+      "entity_id": "light.kitchen",
+      "state": "off",
+      "attributes": {
+        "friendly_name": "Kitchen"
+      }
+    },
+    {
+      "entity_id": "switch.fan",
+      "state": "on",
+      "attributes": {}
+    },
+    {
+      "entity_id": "lock.door",
+      "state": "locked",
+      "attributes": {}
+    }
+  ],
+  "/api/services/homeassistant/toggle": []
+}

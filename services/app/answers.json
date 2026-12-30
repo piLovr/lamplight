@@ -1,0 +1,37 @@
+{
+  "/.well-known/lamplight.json": {
+    "lamplight": 1,
+    "name": "My app",
+    "active": true,
+    "views": [
+      {
+        "name": "Now",
+        "number": {
+          "value": 3,
+          "label": "users online"
+        },
+        "list": [
+          {
+            "title": "Import",
+            "progress": 0.4
+          }
+        ]
+      }
+    ],
+    "alerts": [
+      {
+        "level": "warning",
+        "text": "Queue is growing"
+      }
+    ],
+    "actions": [
+      {
+        "id": "clear-cache",
+        "name": "Clear cache"
+      }
+    ]
+  },
+  "/.well-known/lamplight/actions/clear-cache": {
+    "ok": true
+  }
+}

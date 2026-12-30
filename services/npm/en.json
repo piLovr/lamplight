@@ -1,0 +1,10 @@
+{
+  "url": "Address",
+  "email": "E-mail",
+  "password": "Password",
+  "hosts": "Hosts",
+  "active": "hosts active",
+  "certificates": "Certificates",
+  "days": "{days} days",
+  "ends": "Certificate ends in {days} days"
+}

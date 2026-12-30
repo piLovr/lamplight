@@ -1,0 +1,10 @@
+{
+  "url": "Address",
+  "apiKey": "API key",
+  "queue": "Queue",
+  "soon": "Soon",
+  "inQueue": "in the queue",
+  "next14": "in the next 14 days",
+  "stuck": "Radarr needs a look",
+  "stuckText": "Downloads with a problem: {count}"
+}

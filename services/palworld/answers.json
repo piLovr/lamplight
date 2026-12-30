@@ -1,0 +1,15 @@
+{
+  "/v1/api/metrics": {
+    "currentplayernum": 1,
+    "maxplayernum": 32,
+    "serverfps": 60
+  },
+  "/v1/api/players": {
+    "players": [
+      {
+        "name": "Alex",
+        "level": 12
+      }
+    ]
+  }
+}
