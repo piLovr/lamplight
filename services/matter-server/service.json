@@ -4,5 +4,6 @@
   "color": "#d3d1ca",
   "images": [
     "python-matter-server"
-  ]
+  ],
+  "darkLogo": true
 }

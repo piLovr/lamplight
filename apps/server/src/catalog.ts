@@ -9,6 +9,8 @@ export interface Service {
   color: string;
   images: string[];
   containerHint?: string;
+  /** The logo is mostly black and needs a light ground. */
+  darkLogo?: boolean;
   /** File name of the logo inside the folder. */
   logo?: string;
 }
@@ -23,7 +25,7 @@ export function loadCatalog(dir: string): Service[] {
     }));
 }
 
-export const logoUrl = (s: Service | undefined) => (s?.logo ? `/logos/${s.id}` : undefined);
+export const logoUrl = (s: Service | undefined) => (s?.logo ? `/logos/${s.id}${s.darkLogo ? '#dark' : ''}` : undefined);
 
 /** "docker.io/library/redis:8@sha256:…" becomes "redis". */
 export function repository(image: string): string {

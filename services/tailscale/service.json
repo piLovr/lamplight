@@ -4,5 +4,6 @@
   "color": "#d3d1ca",
   "images": [
     "tailscale/tailscale"
-  ]
+  ],
+  "darkLogo": true
 }
