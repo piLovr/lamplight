@@ -1,0 +1,112 @@
+import type { Settings, State } from '@lamplight/schema';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, live } from './api.ts';
+import { t } from './i18n.ts';
+import { Customize } from './ui/Customize.tsx';
+import { Header, PAGES } from './ui/Header.tsx';
+import type { Page } from './ui/Header.tsx';
+import { Login } from './ui/Login.tsx';
+import { Overview } from './ui/Overview.tsx';
+import { Wallpaper } from './ui/Wallpaper.tsx';
+
+export function App() {
+  const [session, setSession] = useState<'loading' | 'setup' | 'login' | 'in'>('loading');
+
+  const check = useCallback(async () => {
+    try {
+      const s = await api.session();
+      setSession(s.loggedIn ? 'in' : s.needsSetup ? 'setup' : 'login');
+    } catch {
+      window.setTimeout(check, 3000);
+    }
+  }, []);
+  useEffect(() => void check(), [check]);
+
+  if (session === 'loading') return <div className="ls" data-theme="dark" />;
+  if (session === 'in') return <Dashboard onLogout={check} />;
+  return <Login setup={session === 'setup'} onDone={check} />;
+}
+
+const pageFromHash = (): Page => PAGES.find((p) => `#${p}` === location.hash) ?? 'overview';
+
+function Dashboard({ onLogout }: { onLogout: () => void }) {
+  const [settings, setSettings] = useState<Settings>();
+  const [state, setState] = useState<State>();
+  const [connected, setConnected] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState(pageFromHash);
+  const [customize, setCustomize] = useState(false);
+  const saveTimer = useRef<number>(undefined);
+  const pending = useRef<Settings>(undefined);
+
+  useEffect(() => {
+    api.settings().then(setSettings, onLogout);
+    return live(setState, setConnected, onLogout);
+  }, [onLogout]);
+
+  useEffect(() => {
+    const onHash = () => setPage(pageFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const flush = useCallback(async () => {
+    clearTimeout(saveTimer.current);
+    const next = pending.current;
+    pending.current = undefined;
+    if (next) await api.saveSettings(next).catch(() => setFailed(true));
+  }, []);
+
+  // Dragging changes the layout many times; only the result is worth saving.
+  const save = useCallback((next: Settings) => {
+    setSettings(next);
+    pending.current = next;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(flush, 500);
+  }, [flush]);
+
+  const act = useCallback(async (target: string, action: string) => {
+    setFailed(false);
+    await api.act(target, action).catch(() => setFailed(true));
+  }, []);
+
+  const look = settings?.look;
+  useEffect(() => {
+    if (look) document.documentElement.dataset.theme = look.theme;
+  }, [look?.theme]);
+
+  if (!settings || !look) return <div className="ls" data-theme="dark" />;
+
+  return (
+    <div
+      className="ls" data-theme={look.theme} data-mat={look.surface} data-wall={look.wallpaper === 'none' ? '0' : '1'}
+      style={{ '--r': `${look.corners}px` } as React.CSSProperties}
+    >
+      <Wallpaper look={look} />
+      <div className="page">
+        <Header
+          page={page}
+          onCustomize={() => setCustomize(true)}
+          onLogout={async () => {
+            await flush();
+            await api.logout().catch(() => {});
+            onLogout();
+          }}
+        />
+        <main className="mn">
+          {!connected && <p role="status" className="notice">{t('error.offline')}</p>}
+          {failed && <p role="alert" className="notice">{t('error.failed')}</p>}
+          {page !== 'overview' ? (
+            <>
+              <h1 className="h1">{t(`nav.${page}`)}</h1>
+              <p className="mu">{t('nav.later')}</p>
+            </>
+          ) : (
+            state && <Overview state={state} settings={settings} onChange={save} onAction={act} />
+          )}
+        </main>
+      </div>
+      {customize && <Customize settings={settings} onChange={save} onClose={() => setCustomize(false)} />}
+    </div>
+  );
+}

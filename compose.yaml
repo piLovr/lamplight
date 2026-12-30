@@ -1,0 +1,21 @@
+# The Lamplight dashboard. Keep it in your home network: it does not belong on
+# the open internet.
+services:
+  lamplight:
+    image: ghcr.io/pilovr/lamplight:edge
+    build: .
+    container_name: lamplight
+    restart: unless-stopped
+    ports:
+      - ${LAMPLIGHT_PORT:-8420}:8420
+    environment:
+      # Services cannot be added yet, so example data is shown. 0 turns it off.
+      LAMPLIGHT_DEMO: ${LAMPLIGHT_DEMO:-1}
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  data:

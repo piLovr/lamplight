@@ -1,0 +1,60 @@
+import type { Settings, State } from '@lamplight/schema';
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error ?? 'failed');
+  return data as T;
+}
+
+export const api = {
+  session: () => call<{ needsSetup: boolean; loggedIn: boolean }>('GET', '/api/session'),
+  setup: (password: string) => call('POST', '/api/setup', { password }),
+  login: (password: string) => call('POST', '/api/login', { password }),
+  logout: () => call('POST', '/api/logout'),
+  settings: () => call<Settings>('GET', '/api/settings'),
+  saveSettings: (settings: Settings) => call('PUT', '/api/settings', settings),
+  act: (target: string, action: string) => call('POST', `/api/actions/${encodeURIComponent(target)}/${encodeURIComponent(action)}`),
+};
+
+/** Keeps a WebSocket open and hands over every state the server sends. */
+export function live(onState: (state: State) => void, onConnected: (yes: boolean) => void, onLoggedOut: () => void) {
+  let socket: WebSocket;
+  let timer: number | undefined;
+  let closed = false;
+  const connect = () => {
+    socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`);
+    socket.onmessage = (e) => {
+      onConnected(true);
+      onState(JSON.parse(e.data) as State);
+    };
+    socket.onclose = async (e) => {
+      if (closed) return;
+      onConnected(false);
+      const session = e.code === 4001 ? { loggedIn: false } : await api.session().catch(() => undefined);
+      if (closed) return;
+      if (session && !session.loggedIn) return onLoggedOut();
+      timer = window.setTimeout(connect, 3000);
+    };
+  };
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(timer);
+    socket.close();
+  };
+}
