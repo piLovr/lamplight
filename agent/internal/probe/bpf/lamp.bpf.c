@@ -9,6 +9,10 @@
 
 char LICENSE[] SEC("license") = "Dual MIT/GPL";
 
+/* The file hooks are fentry programs, not kprobes: they attach through bpf()
+ * alone. Kprobes need perf_event_open(), which some kernels refuse even to a
+ * process with CAP_PERFMON. */
+
 #define PATH_CAP 4096
 #define NAME_CAP 256
 #define MAX_DEPTH 32
@@ -161,8 +165,8 @@ static __always_inline int file_event(struct dentry *d, __u32 kind, __u32 op)
 	return 0;
 }
 
-SEC("kprobe/security_file_open")
-int BPF_KPROBE(on_open, struct file *file)
+SEC("fentry/security_file_open")
+int BPF_PROG(on_open, struct file *file)
 {
 	__u32 writing = (BPF_CORE_READ(file, f_mode) & FMODE_WRITE) != 0;
 
@@ -170,39 +174,39 @@ int BPF_KPROBE(on_open, struct file *file)
 }
 
 /* Reads and writes on files that are already open, and directory listings. */
-SEC("kprobe/security_file_permission")
-int BPF_KPROBE(on_access, struct file *file, int mask)
+SEC("fentry/security_file_permission")
+int BPF_PROG(on_access, struct file *file, int mask)
 {
 	return file_event(BPF_CORE_READ(file, f_path.dentry),
 			  mask & MAY_WRITE ? KIND_WRITE : KIND_READ, 0);
 }
 
-SEC("kprobe/security_inode_create")
-int BPF_KPROBE(on_create, struct inode *dir, struct dentry *dentry)
+SEC("fentry/security_inode_create")
+int BPF_PROG(on_create, struct inode *dir, struct dentry *dentry)
 {
 	return file_event(dentry, KIND_CREATE, 0);
 }
 
-SEC("kprobe/security_inode_mkdir")
-int BPF_KPROBE(on_mkdir, struct inode *dir, struct dentry *dentry)
+SEC("fentry/security_inode_mkdir")
+int BPF_PROG(on_mkdir, struct inode *dir, struct dentry *dentry)
 {
 	return file_event(dentry, KIND_CREATE, 0);
 }
 
-SEC("kprobe/security_inode_unlink")
-int BPF_KPROBE(on_unlink, struct inode *dir, struct dentry *dentry)
+SEC("fentry/security_inode_unlink")
+int BPF_PROG(on_unlink, struct inode *dir, struct dentry *dentry)
 {
 	return file_event(dentry, KIND_DELETE, 0);
 }
 
-SEC("kprobe/security_inode_rmdir")
-int BPF_KPROBE(on_rmdir, struct inode *dir, struct dentry *dentry)
+SEC("fentry/security_inode_rmdir")
+int BPF_PROG(on_rmdir, struct inode *dir, struct dentry *dentry)
 {
 	return file_event(dentry, KIND_DELETE, 0);
 }
 
-SEC("kprobe/security_inode_rename")
-int BPF_KPROBE(on_rename, struct inode *old_dir, struct dentry *old_dentry,
+SEC("fentry/security_inode_rename")
+int BPF_PROG(on_rename, struct inode *old_dir, struct dentry *old_dentry,
 	       struct inode *new_dir, struct dentry *new_dentry)
 {
 	return file_event(new_dentry, KIND_RENAME, 0);

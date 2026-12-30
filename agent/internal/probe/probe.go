@@ -132,7 +132,7 @@ func Start() (*Probe, error) {
 		{"security_inode_rmdir", p.objs.OnRmdir},
 		{"security_inode_rename", p.objs.OnRename},
 	} {
-		l, err := link.Kprobe(h.name, h.prog, nil)
+		l, err := link.AttachTracing(link.TracingOptions{Program: h.prog})
 		if err != nil {
 			p.Missing = append(p.Missing, fmt.Sprintf("%s: %v", h.name, err))
 			continue
