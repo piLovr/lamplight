@@ -65,3 +65,24 @@ func TestSummaryShowsOwnAccesses(t *testing.T) {
 		}
 	}
 }
+
+func TestDeviceCommandsAreNotUse(t *testing.T) {
+	var out strings.Builder
+	r := New(&out, 10*time.Minute, start)
+	for i := 0; i < 90; i++ {
+		r.Request(IO{Time: start.Add(time.Duration(i) * 10 * time.Second), Disk: "sda", Op: Command, Who: "monitor"})
+	}
+	r.Request(IO{Time: start.Add(15 * time.Minute), Disk: "sda", Op: "read", Who: "player"})
+	r.Summary(start.Add(15 * time.Minute))
+	got := out.String()
+	if strings.Count(got, "command by monitor") != 1 {
+		t.Fatal(got)
+	}
+	r.Tick(start.Add(16 * time.Minute))
+	got = out.String()
+	for _, want := range []string{"WAKE", "sda: 1 requests", "90 device commands by monitor"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in\n%s", want, got)
+		}
+	}
+}

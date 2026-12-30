@@ -165,7 +165,7 @@ func operation(op uint32) string {
 	case 3, 5:
 		return "discard"
 	case 34, 35:
-		return "command"
+		return report.Command
 	default:
 		return fmt.Sprintf("op%d", op)
 	}

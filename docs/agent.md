@@ -32,6 +32,8 @@ it on a machine without hard drives. `LAMPLIGHT_SUMMARY_EVERY` sets how often th
 - `open`, `read`, `write`, `create`, `delete`, `rename`: who did what with which file. `host · name` is a process
   outside any container, such as a file share.
 - `disk`: a request that really reached a drive. A file that is still in memory causes none.
+- `disk … command`: a health or power query, such as from `smartctl`. It moves no data, so it does not count as
+  use. Only the first one per caller is shown, the summary counts the rest.
 - `WAKE`: a drive was used after resting. The agent derives this from the quiet time; it does not ask the drive,
   because asking can wake it. `cause?` lists the file accesses around that moment. The report follows about 20
   seconds later.

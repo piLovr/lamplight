@@ -5,11 +5,15 @@ package report
 import (
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 )
+
+// Command is the Op of a request that sends a device command.
+const Command = "command"
 
 const (
 	window      = 10 * time.Second
@@ -54,6 +58,8 @@ type drive struct {
 	longest  time.Duration
 	requests int
 	wakes    int
+	// Device commands by caller. They move no data.
+	commands map[string]int
 }
 
 type wake struct {
@@ -123,7 +129,7 @@ func (r *Reporter) flush(b *burst, now time.Time) {
 // Watch registers a drive so that it appears in the summary even when unused.
 func (r *Reporter) Watch(disk string) {
 	if r.drives[disk] == nil {
-		r.drives[disk] = &drive{since: r.start}
+		r.drives[disk] = &drive{since: r.start, commands: map[string]int{}}
 	}
 }
 
@@ -141,6 +147,16 @@ func (r *Reporter) File(a Access) {
 func (r *Reporter) Request(q IO) {
 	r.Watch(q.Disk)
 	d := r.drives[q.Disk]
+	// A health or power query, such as from smartctl, moves no data. Monitoring
+	// tools send them all the time, so counting them as use would hide every
+	// rest of the drive. The first one per caller is shown, the summary counts.
+	if q.Op == Command {
+		if d.commands[q.Who] == 0 {
+			r.line(q.Time, "disk   %s  command by %s (further ones are only counted in the summary)", q.Disk, q.Who)
+		}
+		d.commands[q.Who]++
+		return
+	}
 	idle := q.Time.Sub(d.since)
 	d.longest = max(d.longest, idle)
 	d.requests++
@@ -216,6 +232,9 @@ func (r *Reporter) Summary(now time.Time) {
 		r.line(now, "  %s: %d requests, quiet for %s now, longest quiet %s, %d wake-ups",
 			n, d.requests, now.Sub(d.since).Round(time.Second),
 			max(d.longest, now.Sub(d.since)).Round(time.Second), d.wakes)
+		for _, who := range slices.Sorted(maps.Keys(d.commands)) {
+			r.line(now, "  %s: %d device commands by %s, not counted as use", n, d.commands[who], who)
+		}
 	}
 	r.line(now, "  lamplight-agent itself on these drives: %d file accesses, %d requests", r.OwnFiles, r.OwnRequests)
 }
