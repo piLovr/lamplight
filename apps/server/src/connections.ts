@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import type { Attention, Home, ServiceList, Widget } from '@lamplight/schema';
 import type { Connector, Context, Data, Request, Talk } from '../../../packages/schema/src/connector.ts';
 import { logoUrl } from './catalog.ts';
+import { events } from './ics.ts';
 import type { Service } from './catalog.ts';
 import type { Store } from './store.ts';
 
@@ -87,6 +88,7 @@ export function context(
   const text = async (path: string, options?: Request) => (await ask(path, options)).text();
   return {
     fields, memory, now, text, talk,
+    events: (ics, color) => events(ics, now, color),
     bytes: async (path, options) => {
       const res = await ask(path, options);
       return { type: res.headers.get('content-type') ?? '', data: new Uint8Array(await res.arrayBuffer()) };

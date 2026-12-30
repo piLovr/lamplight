@@ -1,5 +1,5 @@
 // What a folder in services/ exports to show live data. Types only.
-import type { Home, Level, Size, Text, Widget } from './index.ts';
+import type { CalendarEvent, Home, Level, Size, Text, Widget } from './index.ts';
 
 export interface Field {
   id: string;
@@ -11,7 +11,8 @@ export interface Field {
 }
 
 export interface Request {
-  method?: 'GET' | 'POST';
+  /** PROPFIND lists what a CalDAV server holds. */
+  method?: 'GET' | 'POST' | 'PROPFIND';
   headers?: Record<string, string>;
   /** Sent as JSON, a string as it is. */
   body?: unknown;
@@ -36,6 +37,8 @@ export interface Context {
   bytes(path: string, request?: Request): Promise<{ type: string; data: Uint8Array }>;
   /** `certificate` is the name the certificate is for, where the address is another. */
   talk(host: string, port: number, certificate?: string): Promise<Talk>;
+  /** The events of an iCal file from a week ago to two months ahead. */
+  events(ics: string, color?: string): CalendarEvent[];
   /** A string from the folder's language file. */
   t(key: string, params?: Record<string, string | number>): Text;
   /** Survives from one poll to the next, until a restart. */

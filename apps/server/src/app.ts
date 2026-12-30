@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { demoHome as pretendHome } from './demo-home.ts';
-import type { HomeState } from '@lamplight/schema';
+import type { HomeState, Tasks } from '@lamplight/schema';
 import { join } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fastifyCookie from '@fastify/cookie';
@@ -12,6 +12,7 @@ import { DEFAULT_LOOK } from '@lamplight/schema';
 import type { AgentReport, ContainerAction, Monitor, Settings, StorageReport } from '@lamplight/schema';
 import { Auth, MIN_PASSWORD, SESSION_DAYS } from './auth.ts';
 import { loadCatalog } from './catalog.ts';
+import { deviceWidgets } from './devices.ts';
 import { hostWidget, uptimeWidget } from './host.ts';
 import { Connections, loadConnectors, secretKey } from './connections.ts';
 import type { DemoContainers } from './demo-containers.ts';
@@ -55,7 +56,7 @@ const layout = {
 const look = {
   theme: pick('dark', 'light'), surface: pick('solid', 'glass'), wallpaper: pick('none', 'ridge', 'tide', 'shapes', 'own'),
   color: pick('active', 'service', 'full', 'none'), icons: pick('logo', 'plate', 'off'), text: pick('full', 'minimal'),
-  attention: pick('cards', 'bar', 'badges'), grow: { type: 'boolean' }, gaps: pick('fill', 'keep'), corners: pick(8, 16, 26),
+  attention: pick('cards', 'bar', 'badges'), badges: { type: 'boolean' }, grow: { type: 'boolean' }, gaps: pick('fill', 'keep'), corners: pick(8, 16, 26),
 };
 const text = (maxLength: number) => ({ type: ['string', 'null'], maxLength });
 const overridesSchema = {
@@ -151,6 +152,7 @@ const settingsSchema = {
     layouts: { type: 'object', additionalProperties: false, properties: { 2: layout, 4: layout, 6: layout } },
     sizes: { type: 'object', maxProperties: 200, additionalProperties: pick('s', 'w', 'l', 'x') },
     hidden: { type: 'array', maxItems: 200, items: id },
+    added: { type: 'array', maxItems: 200, items: id },
     widgets: {
       type: 'object', maxProperties: 200,
       additionalProperties: {
@@ -219,6 +221,19 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   };
   const history = kept(() => storage.read(86_400));
   const summary = kept(() => uptime.read('30d'));
+  // The demo has no machines, but its host offers the same widgets.
+  const hostDevice = (tasks: Tasks | undefined) => {
+    if (!tasks) return [];
+    const all = [...tasks.containers, ...(tasks.programs ?? [])];
+    return deviceWidgets({
+      id: 'host', name: store.get<string>('host.name') || { t: 'tasks.thisHost' }, tasks,
+      load: {
+        cpu: Math.min(100, all.reduce((n, c) => n + c.cpu, 0)), ram: all.reduce((n, c) => n + c.ram, 0),
+        memory: tasks.memory, net: tasks.containers.reduce((n, c) => n + c.net, 0),
+      },
+      disks: demo ? undefined : storage.volumes(),
+    });
+  };
   const state = () => {
     feed();
     const tasks = hub.tasks();
@@ -231,11 +246,17 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     const about = demo ? [] : [
       ...(tasks ? [hostWidget(store.get<string>('host.name') || undefined, tasks, storage.volumes(), history())] : []),
       ...[uptimeWidget(summary())].filter((w) => w !== undefined),
+      ...hostDevice(tasks),
+      ...others.list.flatMap((m) => deviceWidgets({
+        id: `machine.${m.id}`, name: m.name, containers: true, tasks: m.tasks,
+        load: m.system && { cpu: m.system.cpu, ram: m.system.used, memory: m.system.memory, net: m.system.net },
+        disks: m.system?.disks.map((d) => ({ name: d.path, used: d.used, total: d.total })),
+      })),
     ];
     return {
       ...base, tasks, machines: others.list, hostName: store.get<string>('host.name') || undefined,
       attention: [...base.attention, ...others.attention, ...watched, ...own.attention],
-      widgets: [...about, ...base.widgets, ...others.widgets, ...own.widgets],
+      widgets: [...about, ...(demo ? hostDevice(tasks) : []), ...base.widgets, ...others.widgets, ...own.widgets],
     };
   };
   const app = Fastify({ logger: logger ? { level: 'warn' } : false, ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
@@ -298,8 +319,11 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     return { ok: true };
   });
 
-  app.get('/api/settings', async (): Promise<Settings> =>
-    store.get<Settings>('settings') ?? { look: DEFAULT_LOOK, layouts: {}, sizes: {}, hidden: [] });
+  app.get('/api/settings', async (): Promise<Settings> => {
+    const saved = store.get<Settings>('settings');
+    // A look saved before a choice existed gets that choice's default, or it could not be saved again.
+    return saved ? { ...saved, look: { ...DEFAULT_LOOK, ...saved.look } } : { look: DEFAULT_LOOK, layouts: {}, sizes: {}, hidden: [] };
+  });
 
   app.put<{ Body: Settings }>('/api/settings', { schema: { body: settingsSchema } }, async (req) => {
     store.set('settings', req.body);
@@ -437,7 +461,10 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   app.post<{ Params: { target: string; action: string } }>('/api/actions/:target/:action', async (req, reply) => {
     const own = await connections.run(req.params.target, req.params.action);
     if (own === 'failed') return reply.code(502).send({ error: 'service' });
-    if (own === 'unknown' && !source.run(req.params.target, req.params.action)) return reply.code(404).send({ error: 'unknown' });
+    // "restart:<id>" from a widget about a further machine's containers.
+    const [verb, container] = req.params.action.split(':');
+    const elsewhere = () => (verb === 'start' || verb === 'restart') && !!container && machines.command(container, verb);
+    if (own === 'unknown' && !source.run(req.params.target, req.params.action) && !elsewhere()) return reply.code(404).send({ error: 'unknown' });
     for (const push of listeners) push();
     return { ok: true };
   });

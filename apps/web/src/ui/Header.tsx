@@ -43,7 +43,7 @@ export function Header({ page, containers, onShow, onContainer, onCustomize, onA
       <Search containers={containers} onShow={onShow} onContainer={onContainer} onAdd={onAdd} onCustomize={onCustomize} />
       <button className="b" onClick={onLogout}>{t('head.logout')}</button>
       <button className="b" onClick={onCustomize}>{t('head.customize')}</button>
-      <button className="b p" onClick={onAdd}>{t('services.add')}</button>
+      <button className="b p" onClick={onAdd}>{t('add.widget')}</button>
     </header>
   );
 }

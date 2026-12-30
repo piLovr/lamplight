@@ -26,3 +26,25 @@ export function treemap(values: number[], area: Box): Box[] {
   }
   return out;
 }
+
+export interface Fitted { boxes: Box[]; rest?: Box }
+
+/**
+ * A treemap in which every tile can be read: the smallest values share one tile
+ * until all others are at least `min` large. `boxes` match the first values.
+ */
+export function fitted(values: number[], area: Box, min = { w: 52, h: 32 }): Fitted {
+  const total = values.reduce((a, b) => a + b, 0);
+  for (let kept = values.length; ; kept--) {
+    const left = values.slice(kept).reduce((a, b) => a + b, 0);
+    const list = values.slice(0, kept).map((value, i) => ({ value, i }));
+    // The shared tile needs room for its own label too.
+    if (kept < values.length) list.push({ value: Math.max(left, total * 0.02), i: kept });
+    list.sort((a, b) => b.value - a.value);
+    const boxes = treemap(list.map((x) => x.value), area);
+    if (kept > 0 && !boxes.every((b) => b.w >= min.w && b.h >= min.h)) continue;
+    const out: Box[] = [];
+    list.forEach((x, n) => (out[x.i] = boxes[n]!));
+    return { boxes: out.slice(0, kept), rest: kept < values.length ? out[kept] : undefined };
+  }
+}

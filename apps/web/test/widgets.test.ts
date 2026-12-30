@@ -18,3 +18,9 @@ test('three tabs at first, and a copy starts with another view', () => {
 test('a copy of something that is gone shows nothing', () => {
   assert.equal(shown([], { ...settings, copies: [{ id: 'a~2', of: 'a' }] }).length, 0);
 });
+
+test('an optional widget shows only once it was added', () => {
+  const w = { id: 'host.load', title: 'x', color: '#000000', active: false, size: 'w' as const, sizes: ['w' as const], views: [{ id: 'a', label: 'a', body: { type: 'list' as const, rows: [] } }], optional: { device: 'd', label: 'l' } };
+  assert.equal(shown([w], {}).length, 0);
+  assert.equal(shown([w], { added: ['host.load'] }).length, 1);
+});

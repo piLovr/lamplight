@@ -4,5 +4,6 @@
   "color": "#ffa098",
   "images": [
     "radicale"
-  ]
+  ],
+  "port": 5232
 }

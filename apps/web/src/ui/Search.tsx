@@ -19,7 +19,7 @@ export function Search({ containers, onShow, onContainer, onAdd, onCustomize }: 
 
   const all = [
     ...PAGES.map((p) => ({ label: t(`nav.${p}`), kind: t('search.page'), run: () => void (location.hash = p) })),
-    { label: t('services.add'), kind: t('search.action'), run: onAdd },
+    { label: t('add.widget'), kind: t('search.action'), run: onAdd },
     { label: t('head.customize'), kind: t('search.action'), run: onCustomize },
     ...containers.flatMap((c) => [
       { label: t('search.show', { name: c.title }), kind: t('search.view'), run: () => onShow(c.key) },

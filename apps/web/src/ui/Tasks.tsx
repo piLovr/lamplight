@@ -321,6 +321,7 @@ export function Tasks({ focus, hostName, tasks: local, machines, icons, onAction
               </>
             </tbody>
           </table>
+          {!programs.length && <p role="note" className="notice">{t('tasks.noPrograms')}</p>}
           {!editing && programs.length > SHOWN && (
             <button className="b s" onClick={() => setAllPrograms(!allPrograms)}>{t(allPrograms ? 'tasks.fewer' : 'tasks.more', { count: programs.length })}</button>
           )}

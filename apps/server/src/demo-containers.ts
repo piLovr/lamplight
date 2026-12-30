@@ -41,6 +41,9 @@ export class DemoContainers {
         cpu: up ? cpu * wave : 0, ram: up ? ram * MB : 0, disk: up ? disk * MB * wave : 0, net: up ? net * MB * wave : 0,
       };
     });
-    return { cpus: 8, memory: 32 * GB, containers };
+    // What runs beside Docker, invented like the rest.
+    const processes = [['smbd', 3, 0.6, 420], ['systemd', 4, 0.2, 180], ['dockerd', 1, 0.9, 160], ['nginx', 5, 0.1, 90], ['sshd', 2, 0, 24]]
+      .map(([name, count, cpu, ram]) => ({ name: String(name), count: Number(count), cpu: Number(cpu), ram: Number(ram) * MB, disk: 0 }));
+    return { cpus: 8, memory: 32 * GB, containers, processes };
   }
 }

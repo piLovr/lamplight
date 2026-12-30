@@ -147,6 +147,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []}
           removed={shown(state?.widgets ?? [], settings).filter((w) => settings.hidden.includes(w.id))}
           onRestore={(id) => save({ ...settings, hidden: settings.hidden.filter((h) => h !== id) })}
+          optional={(state?.widgets ?? []).filter((w) => w.optional)} added={settings.added ?? []}
+          onAdd={(id) => save({ ...settings, added: [...(settings.added ?? []), id], hidden: settings.hidden.filter((h) => h !== id) })}
           onClose={() => setAdding(false)}
         />
       )}

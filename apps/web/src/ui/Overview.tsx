@@ -106,7 +106,9 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
   };
   const remove = (id: string) => {
     remember();
-    onChange({ ...settings, hidden: [...settings.hidden, id] });
+    // What was added is taken off again; the rest is hidden and can be restored.
+    if (settings.added?.includes(id)) onChange({ ...settings, added: settings.added.filter((a) => a !== id) });
+    else onChange({ ...settings, hidden: [...settings.hidden, id] });
   };
 
   const startDrag = (id: string) => (e: ReactPointerEvent) => {
@@ -169,7 +171,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
           {editing && (
             <>
               <button className="b" onClick={undo} disabled={!history.length}>{t('edit.undo')}</button>
-              <button className="b" onClick={() => { remember(); onChange({ ...settings, layouts: {}, sizes: {}, hidden: [], widgets: {}, copies: [] }); }}>{t('edit.reset')}</button>
+              <button className="b" onClick={() => { remember(); onChange({ ...settings, layouts: {}, sizes: {}, hidden: [], added: [], widgets: {}, copies: [] }); }}>{t('edit.reset')}</button>
             </>
           )}
           {all.length > 0 && (
@@ -221,7 +223,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
         })}
         {!editing && !drag && widgets.map((w) => {
           const p = pos[w.id]!;
-          if (!w.level) return null;
+          if (!w.level || !look.badges) return null;
           const label = `${say(w.title)}: ${t(`level.${w.level}`)}`;
           return (
             <span key={w.id} className="bdg" role="img" aria-label={label} title={label}

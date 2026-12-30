@@ -72,6 +72,8 @@ export interface Widget {
   sizes: Size[];
   size: Size;
   views: { id: string; label: Text; body: Block }[];
+  /** Offered under "Add widget" and shown only once a person adds it. */
+  optional?: { device: Text | string; label: Text };
 }
 
 export interface Attention {
@@ -102,6 +104,8 @@ export interface Look {
   icons: 'logo' | 'plate' | 'off';
   text: 'full' | 'minimal';
   attention: 'cards' | 'bar' | 'badges';
+  /** The marks at a widget's corner. */
+  badges: boolean;
   grow: boolean;
   gaps: 'fill' | 'keep';
   corners: 8 | 16 | 26;
@@ -109,7 +113,7 @@ export interface Look {
 
 export const DEFAULT_LOOK: Look = {
   theme: 'dark', surface: 'solid', wallpaper: 'none', color: 'active', icons: 'logo',
-  text: 'full', attention: 'cards', grow: false, gaps: 'fill', corners: 16,
+  text: 'full', attention: 'cards', badges: true, grow: false, gaps: 'fill', corners: 16,
 };
 
 export interface Layout {
@@ -125,6 +129,8 @@ export interface Settings {
   layouts: Partial<Record<'2' | '4' | '6', Layout>>;
   sizes: Record<string, Size>;
   hidden: string[];
+  /** Optional widgets a person added. */
+  added?: string[];
   widgets?: Record<string, WidgetPref>;
   /** Further widgets of the same thing, such as a second Jellyfin one. */
   copies?: { id: string; of: string }[];

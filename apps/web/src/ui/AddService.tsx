@@ -1,4 +1,4 @@
-import type { Container, Machine, ServiceList } from '@lamplight/schema';
+import type { Container, Machine, ServiceList, Widget } from '@lamplight/schema';
 import { useEffect, useState } from 'react';
 import { api } from '../api.ts';
 import { found, places } from '../found.ts';
@@ -15,6 +15,10 @@ interface Props {
   /** Widgets taken off the overview. */
   removed: Shown[];
   onRestore: (id: string) => void;
+  /** Widgets about a machine, to be added one by one. */
+  optional: Widget[];
+  added: string[];
+  onAdd: (id: string) => void;
   onClose: () => void;
 }
 
@@ -25,7 +29,9 @@ interface Chosen {
 }
 
 /** Everything that can go on the overview, in one place. */
-export function AddService({ containers, machines, removed, onRestore, onClose }: Props) {
+export function AddService({ containers, machines, removed, onRestore, optional, added, onAdd, onClose }: Props) {
+  const devices = new Map<string, Widget[]>();
+  for (const w of optional) devices.set(say(w.optional!.device), [...(devices.get(say(w.optional!.device)) ?? []), w]);
   const [list, setList] = useState<ServiceList>();
   const [chosen, setChosen] = useState<Chosen>();
   const [typed, setTyped] = useState('');
@@ -45,7 +51,7 @@ export function AddService({ containers, machines, removed, onRestore, onClose }
   };
 
   return (
-    <Dialog title={t('services.add')} onClose={onClose} wide>
+    <Dialog title={t('add.widget')} onClose={onClose} wide>
       {message && <p role="status" className="notice">{message}</p>}
       {service ? (
         <>
@@ -60,6 +66,21 @@ export function AddService({ containers, machines, removed, onRestore, onClose }
         </>
       ) : (
         <>
+          {[...devices].map(([device, list]) => (
+            <div key={device}>
+              <div className="mu">{device}</div>
+              <div className="chips">
+                {list.map((w) => {
+                  const on = added.includes(w.id);
+                  return (
+                    <button key={w.id} className="b s" aria-pressed={on} disabled={on} onClick={() => onAdd(w.id)}>
+                      {on ? '✓' : '+'} {say(w.optional!.label)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
           <form
             className="detect"
             onSubmit={(e) => {

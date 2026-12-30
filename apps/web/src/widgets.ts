@@ -12,7 +12,8 @@ export interface Shown extends Widget {
   all: Widget['views'];
 }
 
-export function shown(widgets: Widget[], settings: Pick<Settings, 'widgets' | 'copies'>): Shown[] {
+export function shown(all: Widget[], settings: Pick<Settings, 'widgets' | 'copies' | 'added'>): Shown[] {
+  const widgets = all.filter((w) => !w.optional || settings.added?.includes(w.id));
   const one = (w: Widget, id: string): Shown => {
     const tabs = settings.widgets?.[id]?.tabs;
     const chosen = tabs ? w.views.filter((v) => tabs.includes(v.id)) : [];

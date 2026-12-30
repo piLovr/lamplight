@@ -120,6 +120,7 @@ export function Customize({ settings, onChange, onClose }: { settings: Settings;
         {group('icons', ['logo', 'plate', 'off'])}
         {group('text', ['full', 'minimal'])}
         {group('attention', ['cards', 'bar', 'badges'], t('hint.attention'))}
+        {group('badges', [true, false])}
         {group('grow', [false, true], t('hint.grow'))}
         {group('gaps', ['fill', 'keep'], t(`hint.gaps.${look.gaps}`))}
         {group('corners', [8, 16, 26])}
