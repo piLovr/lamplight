@@ -15,6 +15,8 @@ import (
 
 	"github.com/pilovr/lamplight/agent/internal/docker"
 	"github.com/pilovr/lamplight/agent/internal/history"
+	"github.com/pilovr/lamplight/agent/internal/limits"
+	"github.com/pilovr/lamplight/agent/internal/system"
 	"github.com/pilovr/lamplight/agent/internal/volumes"
 )
 
@@ -30,7 +32,10 @@ type Link struct {
 	TokenFile string
 	Docker    *docker.Client
 	History   *history.Buffer
-	// Volumes reads how full the volumes are.
+	// System and Limits are set on a further machine. Both may be nil.
+	System func() system.System
+	Limits func() []limits.Limit
+	// Volumes reads how full the volumes are; nil if the drives are not watched.
 	Volumes func() (volumes.Report, error)
 
 	http http.Client
@@ -84,7 +89,9 @@ func (l *Link) Run(ctx context.Context) {
 	watched := make(chan bool)
 	now := make(chan struct{}, 1)
 	go l.report(ctx, watched, now)
-	go l.storage(ctx)
+	if l.Volumes != nil {
+		go l.storage(ctx)
+	}
 
 	seen, failing := false, false
 	for ctx.Err() == nil {
@@ -110,6 +117,9 @@ func (l *Link) Run(ctx context.Context) {
 		}
 		for _, cmd := range a.Commands {
 			log.Printf("%s container %.12s, asked for in the dashboard", cmd.Action, cmd.ID)
+			if l.Docker == nil {
+				continue
+			}
 			go func() {
 				if err := l.Docker.Run(ctx, cmd.Action, cmd.ID); err != nil {
 					log.Printf("that did not work: %v", err)
@@ -160,6 +170,35 @@ func (l *Link) storage(ctx context.Context) {
 	}
 }
 
+type body struct {
+	docker.Report
+	System *system.System `json:"system,omitempty"`
+	Limits []limits.Limit `json:"limits,omitempty"`
+}
+
+// gather collects one report. A machine without Docker still has a system.
+func (l *Link) gather(ctx context.Context) (body, error) {
+	out := body{Report: docker.Report{Containers: []docker.Container{}}}
+	if l.Docker != nil {
+		r, err := l.Docker.Report(ctx)
+		if err != nil && l.System == nil {
+			return out, err
+		}
+		if err == nil {
+			out.Report = r
+		}
+	}
+	if l.System != nil {
+		s := l.System()
+		out.System = &s
+		out.CPUs, out.Memory = s.CPUs, s.Memory
+	}
+	if l.Limits != nil {
+		out.Limits = l.Limits()
+	}
+	return out, nil
+}
+
 func (l *Link) report(ctx context.Context, watched <-chan bool, now <-chan struct{}) {
 	every, failing := idleEvery, false
 	timer := time.NewTimer(0)
@@ -177,7 +216,7 @@ func (l *Link) report(ctx context.Context, watched <-chan bool, now <-chan struc
 		case <-now:
 		case <-timer.C:
 		}
-		r, err := l.Docker.Report(ctx)
+		r, err := l.gather(ctx)
 		if err == nil {
 			err = l.call(ctx, "POST", "/api/agent/report", r, nil)
 		}

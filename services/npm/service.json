@@ -4,5 +4,6 @@
   "color": "#ffb27a",
   "images": [
     "nginx-proxy-manager"
-  ]
+  ],
+  "port": 81
 }

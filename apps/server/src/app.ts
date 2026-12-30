@@ -14,6 +14,7 @@ import { Connections, loadConnectors, secretKey } from './connections.ts';
 import type { DemoContainers } from './demo-containers.ts';
 import { demoStorage, demoUptime } from './demo-history.ts';
 import { Hub } from './hub.ts';
+import { CODE_MINUTES, Machines } from './machines.ts';
 import { StorageHistory } from './storage.ts';
 import { checkAddress, EVERY, RANGES, UptimeChecks } from './uptime.ts';
 import type { Range } from './uptime.ts';
@@ -25,6 +26,8 @@ import type { Store } from './store.ts';
 
 const COOKIE = 'lamplight_session';
 const PUBLIC = new Set(['/api/session', '/api/setup', '/api/login']);
+/** Which paired machine sent a request; unset for the agent beside the server. */
+const sender = new WeakMap<FastifyRequest, string>();
 
 const password = {
   type: 'object', required: ['password'], additionalProperties: false,
@@ -85,6 +88,10 @@ const storageSchema = {
     wakes: rows(2000, { disk: word(40), at: byte, idle: byte, who: word(200), causes: rows(20, { kind: word(20), who: word(200), path: word(4096) }) }),
   },
 };
+const pairSchema = {
+  type: 'object', additionalProperties: false, required: ['code', 'name', 'kind'],
+  properties: { code: word(20), name: word(80), kind: { enum: ['server', 'pc'] } },
+};
 const monitorSchema = {
   type: 'object', additionalProperties: false, required: ['name', 'kind', 'target', 'group'],
   properties: { name: word(80), kind: { enum: ['http', 'tcp', 'container'] }, target: word(2000), group: { enum: ['services', 'sites'] } },
@@ -93,6 +100,14 @@ const reportSchema = {
   type: 'object', required: ['cpus', 'memory', 'containers'],
   properties: {
     cpus: byte, memory: byte,
+    system: {
+      type: 'object', additionalProperties: false, required: ['cpus', 'cpu', 'memory', 'used', 'net', 'uptime', 'disks'],
+      properties: {
+        cpus: byte, cpu: byte, memory: byte, used: byte, net: byte, uptime: byte,
+        disks: rows(32, { path: word(200), total: byte, used: byte }),
+      },
+    },
+    limits: rows(16, { tool: word(40), window: byte, percent: byte, resets: byte, at: byte }),
     containers: {
       type: 'array', maxItems: 1000,
       items: {
@@ -156,6 +171,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   const started = Date.now();
   const feed = () => demo && hub.report(demo.containers.report((Date.now() - started) / 1000));
   const storage = new StorageHistory(store);
+  const machines = new Machines(store, catalog, library);
   const uptime = demo ? demoUptime() : new UptimeChecks(store, async (m) => {
     if (m.kind !== 'container') return checkAddress(m);
     const c = hub.tasks()?.containers.find((x) => x.key === m.target);
@@ -178,8 +194,13 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     const base = source.state(now, tasks);
     // Invented and real content are never mixed.
     const own = demo ? { widgets: [], attention: [] } : connections.state(now);
+    const others = demo ? { widgets: [], attention: [], list: [] } : { widgets: machines.widgets(now), attention: machines.attention(now), list: machines.list(now) };
     const watched = demo ? [] : [...storage.attention(), ...uptime.attention()];
-    return { ...base, attention: [...base.attention, ...watched, ...own.attention], widgets: [...base.widgets, ...own.widgets], tasks };
+    return {
+      ...base, tasks, machines: others.list,
+      attention: [...base.attention, ...others.attention, ...watched, ...own.attention],
+      widgets: [...base.widgets, ...others.widgets, ...own.widgets],
+    };
   };
   const app = Fastify({ logger: logger ? { level: 'warn' } : false, ajv: { customOptions: { removeAdditional: false, coerceTypes: false } } });
   const auth = new Auth(store);
@@ -199,10 +220,16 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
       return reply.code(403).send({ error: 'origin' });
     }
     const path = req.url.split('?')[0]!;
+    if (path === '/api/agent/pair') return;
     if (path.startsWith('/api/agent/')) {
       const given = Buffer.from(req.headers.authorization?.replace(/^Bearer /, '') ?? '');
       const wanted = Buffer.from(token ?? '');
-      if (!token || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return reply.code(401).send({ error: 'token' });
+      if (token && given.length === wanted.length && timingSafeEqual(given, wanted)) return;
+      const machine = machines.find(given.toString());
+      if (!machine) return reply.code(401).send({ error: 'token' });
+      // The drives are those of the host beside the server.
+      if (path === '/api/agent/storage') return reply.code(403).send({ error: 'local' });
+      sender.set(req, machine);
     } else if (path.startsWith('/api/') && !PUBLIC.has(path) && !auth.valid(req.cookies[COOKIE])) {
       return reply.code(401).send({ error: 'login' });
     }
@@ -246,12 +273,35 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   app.get('/api/state', async () => state());
 
   app.post<{ Body: AgentReport }>('/api/agent/report', { schema: { body: reportSchema } }, async (req) => {
-    hub.report(req.body);
+    const machine = sender.get(req);
+    if (machine) machines.report(machine, req.body);
+    else hub.report(req.body);
     return { ok: true };
   });
 
-  app.get<{ Querystring: { watched?: string } }>('/api/agent/poll', async (req) => hub.poll(req.query.watched === '1', 50_000));
-  app.addHook('preClose', async () => hub.close());
+  app.get<{ Querystring: { watched?: string } }>('/api/agent/poll', async (req) => (sender.has(req) ? machines.hub(sender.get(req)!) : hub).poll(req.query.watched === '1', 50_000));
+  app.addHook('preClose', async () => {
+    hub.close();
+    machines.close();
+  });
+
+  app.post<{ Body: { code: string; name: string; kind: 'server' | 'pc' } }>('/api/agent/pair', { schema: { body: pairSchema } }, async (req, reply) => {
+    const issued = machines.pair(req.body.code, req.body.name, req.body.kind);
+    if (!issued) return reply.code(403).send({ error: 'code' });
+    for (const push of listeners) push();
+    return { token: issued };
+  });
+
+  app.post('/api/machines/code', async (req, reply) => {
+    if (demo) return reply.code(409).send({ error: 'demo' });
+    return { code: machines.code(), minutes: CODE_MINUTES };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/machines/:id', async (req) => {
+    machines.remove(req.params.id);
+    for (const push of listeners) push();
+    return { ok: true };
+  });
 
   app.put<{ Body: Parameters<Hub['change']>[0] }>('/api/containers/overrides', { schema: { body: overridesSchema } }, async (req) => {
     hub.change(req.body);
@@ -265,7 +315,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     async (req, reply) => {
       feed();
       if (demo) demo.containers.run(req.params.id, req.params.action);
-      else if (!hub.command(req.params.id, req.params.action)) return reply.code(404).send({ error: 'unknown' });
+      else if (!hub.command(req.params.id, req.params.action) && !machines.command(req.params.id, req.params.action)) return reply.code(404).send({ error: 'unknown' });
       for (const push of listeners) push();
       return { ok: true };
     },
@@ -406,11 +456,13 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     };
     listeners.add(push);
     const unwatch = hub.watch();
+    const unwatchOthers = machines.watch();
     const timer = setInterval(push, interval);
     socket.on('close', () => {
       clearInterval(timer);
       listeners.delete(push);
       unwatch();
+      unwatchOthers();
     });
     push();
   });

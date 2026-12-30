@@ -1,4 +1,4 @@
-import type { Container, ContainerAction, Look, Tasks as Data } from '@lamplight/schema';
+import type { Container, ContainerAction, Look, Machine, Tasks as Data } from '@lamplight/schema';
 import { Fragment, useState } from 'react';
 import type { Changes } from '../api.ts';
 import { bitrate, bytes, percent, rate } from '../format.ts';
@@ -17,6 +17,8 @@ const state = (c: Container) => (c.unhealthy ? 'unhealthy' : c.state);
 
 interface Props {
   tasks?: Data;
+  /** Those with containers can be chosen. */
+  machines: Machine[];
   icons: Look['icons'];
   onAction: (id: string, action: ContainerAction) => void;
   onChange: (changes: Changes) => void;
@@ -44,7 +46,8 @@ function ActionButton({ c, action, onAction }: { c: Container; action: Container
   );
 }
 
-export function Tasks({ tasks, icons, onAction, onChange }: Props) {
+export function Tasks({ tasks: local, machines, icons, onAction, onChange }: Props) {
+  const [host, setHost] = useState('');
   const [by, setBy] = useState<By>('groups');
   const [metric, setMetric] = useState<Metric>('ram');
   const [open, setOpen] = useState(new Set<string>());
@@ -54,7 +57,11 @@ export function Tasks({ tasks, icons, onAction, onChange }: Props) {
   const [groupName, setGroupName] = useState('');
   const [dialog, setDialog] = useState<string>();
 
+  const others = machines.filter((m) => m.tasks);
+  const tasks = others.find((m) => m.id === host)?.tasks ?? local ?? others[0]?.tasks;
   if (!tasks) return <p className="pn">{t('tasks.none')}</p>;
+  const shown = others.find((m) => m.tasks === tasks)?.id ?? '';
+  const hosts = [...(local ? [{ id: '', name: t('tasks.thisHost') }] : []), ...others];
   const all = tasks.containers;
   const groupOf = (c: Container) => (by === 'groups' ? c.group : by === 'stacks' ? c.stack : t(`kind.${c.kind}`));
 
@@ -117,6 +124,13 @@ export function Tasks({ tasks, icons, onAction, onChange }: Props) {
 
   return (
     <>
+      {hosts.length > 1 && (
+        <div className="chips" role="group" aria-label={t('tasks.host')}>
+          {hosts.map((h) => (
+            <button key={h.id} className="chip" data-on={shown === h.id ? '1' : '0'} aria-pressed={shown === h.id} onClick={() => { setHost(h.id); setChecked(new Set()); }}>{h.name}</button>
+          ))}
+        </div>
+      )}
       <div>
         <h1 className="h1">{t('tasks.headline', { used: bytes(sum(all, 'ram')), total: bytes(tasks.memory) })}</h1>
         <p className="mu lead">{t('tasks.most', { list: top })}</p>

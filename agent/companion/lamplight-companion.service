@@ -1,0 +1,14 @@
+# The Lamplight companion for a Linux PC. It runs as you, without extra rights.
+[Unit]
+Description=Lamplight companion
+After=network-online.target
+
+[Service]
+Environment=LAMPLIGHT_COMPANION=1
+EnvironmentFile=%h/.config/lamplight/companion.env
+ExecStart=%h/.local/bin/lamplight-agent
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

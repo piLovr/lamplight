@@ -8,6 +8,9 @@ services:
     restart: unless-stopped
     ports:
       - ${LAMPLIGHT_PORT:-8420}:8420
+    # So that services on this machine are reached without typing its address.
+    extra_hosts:
+      - host.docker.internal:host-gateway
     environment:
       # 1 shows invented example data instead of your own containers.
       LAMPLIGHT_DEMO: ${LAMPLIGHT_DEMO:-0}

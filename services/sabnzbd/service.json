@@ -4,5 +4,6 @@
   "color": "#ffcf53",
   "images": [
     "sabnzbd"
-  ]
+  ],
+  "port": 8080
 }

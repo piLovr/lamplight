@@ -312,3 +312,4 @@ body{margin:0;background:#10100f}
   .ls .monitor{grid-template-columns:96px minmax(0,1fr) 62px;gap:8px}
   .blocks{gap:1px}
 }
+.pairing pre{margin:0;padding:12px;border-radius:10px;background:var(--up);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}

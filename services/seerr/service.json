@@ -6,5 +6,6 @@
     "seerr",
     "jellyseerr",
     "overseerr"
-  ]
+  ],
+  "port": 5055
 }

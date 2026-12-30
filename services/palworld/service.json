@@ -4,5 +4,6 @@
   "color": "#54d0ec",
   "images": [
     "palworld-server-docker"
-  ]
+  ],
+  "port": 8212
 }

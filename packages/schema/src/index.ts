@@ -62,6 +62,8 @@ export interface State {
   headsub?: Text;
   /** Missing until an agent has reported. */
   tasks?: Tasks;
+  /** Further machines that were paired. */
+  machines?: Machine[];
   attention: Attention[];
   widgets: Widget[];
 }
@@ -125,6 +127,9 @@ export interface AgentReport {
   cpus: number;
   memory: number;
   containers: RawContainer[];
+  /** Sent by further machines. */
+  system?: SystemInfo;
+  limits?: Limit[];
 }
 
 export type ContainerAction = 'start' | 'stop' | 'restart';
@@ -155,6 +160,8 @@ export interface Container extends Omit<RawContainer, 'labels' | 'project' | 'se
   color: string;
   logo?: string;
   nameFrom: 'you' | 'label' | 'catalog' | 'image' | 'container';
+  /** The id of the service it was recognised as. */
+  known?: string;
   /** CPU in percent, the latest last. */
   history: number[];
 }
@@ -172,6 +179,8 @@ export interface ServiceList {
     id: string;
     name: string;
     logo?: string;
+    /** The port it usually listens on. */
+    port?: number;
     fields: { id: string; secret?: boolean; optional?: boolean }[];
     /** The folder's language file. */
     strings: Record<string, string>;
@@ -252,4 +261,42 @@ export interface Uptime {
   to: number;
   monitors: MonitorState[];
   outages: Outage[];
+}
+
+export interface SystemInfo {
+  cpus: number;
+  /** Percent. */
+  cpu: number;
+  memory: number;
+  used: number;
+  /** Bytes per second. */
+  net: number;
+  /** Seconds. */
+  uptime: number;
+  disks: { path: string; total: number; used: number }[];
+}
+
+/** One window of one AI subscription, as the companion read it. */
+export interface Limit {
+  tool: string;
+  /** Minutes. */
+  window: number;
+  percent: number;
+  /** Unix seconds; 0 if unknown. */
+  resets: number;
+  /** When it was measured. */
+  at: number;
+}
+
+export type MachineKind = 'server' | 'pc';
+
+export interface Machine {
+  id: string;
+  name: string;
+  kind: MachineKind;
+  online: boolean;
+  /** Unix milliseconds of the last report since the server started. */
+  seen?: number;
+  system?: SystemInfo;
+  tasks?: Tasks;
 }

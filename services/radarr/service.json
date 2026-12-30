@@ -4,5 +4,6 @@
   "color": "#ffcf53",
   "images": [
     "radarr"
-  ]
+  ],
+  "port": 7878
 }

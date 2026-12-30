@@ -124,7 +124,7 @@ export class Connections {
   list(): ServiceList {
     return {
       available: [...this.#connectors.values()].map(({ service, connector, strings }) => ({
-        id: service.id, name: service.name, logo: logoUrl(service), fields: connector.fields, strings,
+        id: service.id, name: service.name, logo: logoUrl(service), port: service.port, fields: connector.fields, strings,
       })),
       connected: this.#saved().map((c) => ({ id: c.id, service: c.service, name: c.name, error: this.#cache.get(c.id)?.error })),
     };

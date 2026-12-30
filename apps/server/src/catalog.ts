@@ -9,6 +9,8 @@ export interface Service {
   color: string;
   images: string[];
   containerHint?: string;
+  /** The port its interface usually listens on. */
+  port?: number;
   /** The logo is mostly black and needs a light ground. */
   darkLogo?: boolean;
   /** File name of the logo inside the folder. */

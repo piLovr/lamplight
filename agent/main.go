@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -21,9 +22,11 @@ import (
 	"github.com/pilovr/lamplight/agent/internal/docker"
 	"github.com/pilovr/lamplight/agent/internal/drives"
 	"github.com/pilovr/lamplight/agent/internal/history"
+	"github.com/pilovr/lamplight/agent/internal/limits"
 	"github.com/pilovr/lamplight/agent/internal/link"
 	"github.com/pilovr/lamplight/agent/internal/probe"
 	"github.com/pilovr/lamplight/agent/internal/report"
+	"github.com/pilovr/lamplight/agent/internal/system"
 	"github.com/pilovr/lamplight/agent/internal/volumes"
 	"github.com/pilovr/lamplight/agent/internal/who"
 )
@@ -177,32 +180,109 @@ func operation(op uint32) string {
 }
 
 // connect reports to Lamplight in the background, if an address is configured.
-func connect(ctx context.Context, seen *history.Buffer) bool {
+// home returns a path below the user's folder, or "" without one.
+func home(parts ...string) string {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(append([]string{dir}, parts...)...)
+}
+
+func claudeFile() string {
+	return env("LAMPLIGHT_CLAUDE_LIMITS", home(".cache", "lamplight", "claude-limits.json"))
+}
+
+func tokenFile(companion bool) string {
+	fallback := "/link/agent-token"
+	if companion {
+		fallback = home(".config", "lamplight", "token")
+	}
+	return env("LAMPLIGHT_TOKEN_FILE", fallback)
+}
+
+func isCompanion() bool { return os.Getenv("LAMPLIGHT_COMPANION") == "1" }
+
+// machine adds what only a further machine reports.
+func machine(l *link.Link) {
+	disks := []string{"/"}
+	if more := os.Getenv("LAMPLIGHT_DISKS"); more != "" {
+		disks = strings.Split(more, ",")
+	}
+	r := &system.Reader{Proc: "/proc", NetDev: env("LAMPLIGHT_NETDEV", "/proc/net/dev"), Disks: disks}
+	l.System = r.Read
+	if isCompanion() {
+		codex := env("CODEX_HOME", home(".codex"))
+		l.Limits = func() []limits.Limit {
+			return limits.Read(claudeFile(), filepath.Join(codex, "sessions"), time.Now())
+		}
+	}
+}
+
+// pairIfAsked pairs a machine that has a code and no token yet.
+func pairIfAsked(ctx context.Context) error {
+	code, file := os.Getenv("LAMPLIGHT_PAIR"), tokenFile(isCompanion())
+	if _, err := os.Stat(file); code == "" || err == nil {
+		return nil
+	}
+	name, _ := os.Hostname()
+	name = env("LAMPLIGHT_NAME", name)
+	if err := link.Pair(ctx, os.Getenv("LAMPLIGHT_SERVER"), code, name, kind(), file); err != nil {
+		return fmt.Errorf("pair with Lamplight: %w", err)
+	}
+	log.Printf("paired with Lamplight as %q", name)
+	return nil
+}
+
+func kind() string {
+	if isCompanion() {
+		return "pc"
+	}
+	return "server"
+}
+
+func connect(ctx context.Context, seen *history.Buffer, drivesWatched bool) bool {
 	server := os.Getenv("LAMPLIGHT_SERVER")
 	if server == "" {
 		return false
 	}
-	l := &link.Link{
-		Server:    server,
-		TokenFile: env("LAMPLIGHT_TOKEN_FILE", "/link/agent-token"),
-		Docker:    docker.New(env("LAMPLIGHT_DOCKER_SOCKET", "/var/run/docker.sock")),
-		History:   seen,
-		Volumes: func() (volumes.Report, error) {
+	l := &link.Link{Server: server, TokenFile: tokenFile(isCompanion()), History: seen}
+	socket := env("LAMPLIGHT_DOCKER_SOCKET", "/var/run/docker.sock")
+	// A further machine may have no Docker at all.
+	if _, err := os.Stat(socket); err == nil || drivesWatched {
+		l.Docker = docker.New(socket)
+	}
+	if drivesWatched {
+		l.Volumes = func() (volumes.Report, error) {
 			// The agent's own mount list: the probe folders are mounted into it.
 			return volumes.Read("/proc/self/mountinfo", env("LAMPLIGHT_SYS", "/sys"),
 				env("LAMPLIGHT_VOLUMES", "/host/volumes"), "/proc/mdstat")
-		},
+		}
+	} else {
+		machine(l)
 	}
 	go l.Run(ctx)
-	log.Printf("reporting containers to %s", server)
+	log.Printf("reporting to %s", server)
 	return true
 }
 
 func run() error {
 	stopped, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	// Drives are watched on the NAS only, not on a further machine.
+	watching := os.Getenv("LAMPLIGHT_DRIVES") != "0" && !isCompanion()
+	if err := pairIfAsked(stopped); err != nil {
+		return err
+	}
 	seen := history.New()
-	connected := connect(stopped, seen)
+	connected := connect(stopped, seen, watching)
+	if !watching {
+		if !connected {
+			return errors.New("set LAMPLIGHT_SERVER to the address of Lamplight")
+		}
+		<-stopped.Done()
+		return nil
+	}
 	err := watchDrives(stopped, seen)
 	// Each source can fail alone: without drive watching the containers are
 	// still reported.
@@ -324,9 +404,38 @@ func watchDrives(stopped context.Context, seen *history.Buffer) error {
 	}
 }
 
+// command handles the one-off subcommands.
+func command(args []string) error {
+	switch {
+	case args[0] == "statusline":
+		return limits.Statusline(os.Stdin, os.Stdout, claudeFile(), time.Now())
+	case args[0] == "pair" && len(args) == 3:
+		// Pairing by hand is how a PC is set up.
+		name, _ := os.Hostname()
+		file := tokenFile(true)
+		if err := link.Pair(context.Background(), args[1], args[2], env("LAMPLIGHT_NAME", name), "pc", file); err != nil {
+			return err
+		}
+		conf := filepath.Join(filepath.Dir(file), "companion.env")
+		if err := os.WriteFile(conf, []byte("LAMPLIGHT_SERVER="+args[1]+"\n"), 0o600); err != nil {
+			return err
+		}
+		fmt.Println("paired; now start the companion: systemctl --user enable --now lamplight-companion")
+		return nil
+	}
+	return errors.New("usage: lamplight-agent [pair <address> <code> | statusline]")
+}
+
 func main() {
 	log.SetFlags(log.LstdFlags)
 	log.SetOutput(os.Stdout)
+	if len(os.Args) > 1 {
+		if err := command(os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "lamplight-agent:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		log.Fatalf("lamplight-agent: %v", err)
 	}

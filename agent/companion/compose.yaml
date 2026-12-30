@@ -1,0 +1,27 @@
+# Lamplight's agent for a further Linux server. Add the server in the dashboard
+# under Services, then start this with the code shown there:
+#   LAMPLIGHT_SERVER=http://... LAMPLIGHT_PAIR=CODE docker compose up -d
+# The connection is not encrypted by itself. Across the internet, reach the
+# dashboard through a VPN such as Tailscale or WireGuard.
+services:
+  lamplight-agent:
+    image: ghcr.io/pilovr/lamplight-agent:edge
+    container_name: lamplight-agent
+    restart: unless-stopped
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    environment:
+      LAMPLIGHT_SERVER: ${LAMPLIGHT_SERVER:?the address of your Lamplight}
+      LAMPLIGHT_PAIR: ${LAMPLIGHT_PAIR:-}
+      LAMPLIGHT_NAME: ${LAMPLIGHT_NAME:-Server}
+      LAMPLIGHT_DRIVES: "0"
+      LAMPLIGHT_NETDEV: /host/netdev
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - state:/link
+      - /proc/1/net/dev:/host/netdev:ro
+
+volumes:
+  state:

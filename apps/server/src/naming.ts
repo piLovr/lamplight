@@ -63,6 +63,7 @@ export function resolve(
       color: mine.color ?? iconService?.color ?? service?.color ?? GREY,
       logo,
       nameFrom: mine.name ? 'you' : nameFrom,
+      known: service?.id,
       history: history.get(c.id) ?? [],
     };
   });
