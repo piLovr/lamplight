@@ -157,7 +157,11 @@ const settingsSchema = {
       type: 'object', maxProperties: 200,
       additionalProperties: {
         type: 'object', additionalProperties: false,
-        properties: { tabs: { type: 'array', maxItems: 12, items: id }, filter: { type: 'string', maxLength: 100 } },
+        properties: {
+          tabs: { type: 'array', maxItems: 12, items: id }, filter: { type: 'string', maxLength: 100 },
+          // Only a logo Lamplight serves itself.
+          icon: { type: 'string', maxLength: 300, pattern: '^(letter|/logos/[\\w-]+|/icons/(brand|mdi|own)/[^/]+)$' },
+        },
       },
     },
     copies: { type: 'array', maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['id', 'of'], properties: { id, of: id } } },
@@ -545,6 +549,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     const picture = await connections.image(req.params.id, req.params.ref);
     if (!picture) return reply.code(404).send({ error: 'unknown' });
     reply.header('cache-control', 'private, max-age=3600');
+    reply.header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     return reply.type(picture.type).send(Buffer.from(picture.data));
   });
 

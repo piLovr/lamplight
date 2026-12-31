@@ -1,4 +1,6 @@
-import type { Settings, Size, WidgetPref } from '@lamplight/schema';
+import type { Settings, Size, Tasks, WidgetPref } from '@lamplight/schema';
+import { useState } from 'react';
+import { IconPicker } from './IconPicker.tsx';
 import { say, t } from '../i18n.ts';
 import { duplicate } from '../widgets.ts';
 import type { Shown } from '../widgets.ts';
@@ -6,6 +8,8 @@ import { Dialog } from './Dialog.tsx';
 
 interface Props {
   widget: Shown;
+  /** Logos that can be chosen. */
+  library: Tasks['library'];
   size: Size;
   settings: Settings;
   onChange: (settings: Settings) => void;
@@ -14,8 +18,9 @@ interface Props {
 }
 
 /** What can be chosen for one widget. */
-export function WidgetSettings({ widget, size, settings, onChange, onResize, onClose }: Props) {
+export function WidgetSettings({ widget, library, size, settings, onChange, onResize, onClose }: Props) {
   const pref = settings.widgets?.[widget.id] ?? {};
+  const [picking, setPicking] = useState(false);
   const set = (change: WidgetPref) => onChange({ ...settings, widgets: { ...settings.widgets, [widget.id]: { ...pref, ...change } } });
   const tabs = widget.views.map((v) => v.id);
   const people = [...new Set(widget.all.flatMap((v) => (v.body.type === 'list' ? (v.body.filters ?? []) : [])))];
@@ -52,6 +57,23 @@ export function WidgetSettings({ widget, size, settings, onChange, onResize, onC
             <button key={s} className="chip" data-on={s === size ? '1' : '0'} aria-pressed={s === size} onClick={() => onResize(s)}>{t(`size.${s}`)}</button>
           ))}
         </div>
+      </div>
+      <div>
+        <span className="label">{t('editor.icon')}</span>
+        <div className="chips">
+          {([['auto', pref.icon === undefined && !picking], ['library', picking || (pref.icon !== undefined && pref.icon !== 'letter')], ['letter', pref.icon === 'letter' && !picking]] as const).map(([choice, on]) => (
+            <button
+              key={choice} className="chip" data-on={on ? '1' : '0'} aria-pressed={on}
+              onClick={() => {
+                setPicking(choice === 'library');
+                if (choice !== 'library') set({ icon: choice === 'letter' ? 'letter' : undefined });
+              }}
+            >
+              {t(`editor.${choice}`)}
+            </button>
+          ))}
+        </div>
+        {picking && <IconPicker services={library} onPick={(_, url) => set({ icon: url })} />}
       </div>
       {people.length > 0 && (
         <div>

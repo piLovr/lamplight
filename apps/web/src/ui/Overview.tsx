@@ -196,7 +196,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
 
       {!all.length && <p className="pn">{t('overview.empty')}</p>}
       {all.filter((w) => w.id === configured).map((w) => (
-        <WidgetSettings key={w.id} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onClose={() => setConfigured(undefined)} />
+        <WidgetSettings key={w.id} library={state.tasks?.library ?? []} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onClose={() => setConfigured(undefined)} />
       ))}
 
       {editing_ && (

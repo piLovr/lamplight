@@ -29,9 +29,11 @@
         "id": "clear-cache",
         "name": "Clear cache"
       }
-    ]
+    ],
+    "icon": "/icon.svg"
   },
   "/.well-known/lamplight/actions/clear-cache": {
     "ok": true
-  }
+  },
+  "/icon.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>"
 }

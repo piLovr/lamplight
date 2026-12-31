@@ -17,7 +17,10 @@ export function shown(all: Widget[], settings: Pick<Settings, 'widgets' | 'copie
   const one = (w: Widget, id: string): Shown => {
     const tabs = settings.widgets?.[id]?.tabs;
     const chosen = tabs ? w.views.filter((v) => tabs.includes(v.id)) : [];
-    return { ...w, id, source: w.id, all: w.views, views: chosen.length ? chosen : w.views.slice(0, USUAL_TABS) };
+    // What a person chose wins over the service's own logo.
+    const icon = settings.widgets?.[id]?.icon;
+    const logo = icon === 'letter' ? undefined : (icon ?? w.logo);
+    return { ...w, logo, id, source: w.id, all: w.views, views: chosen.length ? chosen : w.views.slice(0, USUAL_TABS) };
   };
   return [
     ...widgets.map((w) => one(w, w.id)),

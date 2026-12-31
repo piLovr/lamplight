@@ -140,6 +140,8 @@ export interface Settings {
 
 /** What a person chose for one widget. */
 export interface WidgetPref {
+  /** The address of the logo a person chose, or "letter"; without it the service's own. */
+  icon?: string;
   /** Which views are its tabs. */
   tabs?: string[];
   /** The entry of the filter, such as a person; "" for everyone. */

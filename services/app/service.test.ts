@@ -12,3 +12,10 @@ test('own app: views, alerts, and actions only with a token', async () => {
   await withToken.act('clear-cache');
   assert.equal(withToken.asked.at(-1)!.method, 'POST');
 });
+
+test('own app: its logo is a path on the app, nothing elsewhere', async () => {
+  const { data, context, connector, asked } = await poll(import.meta.url, { url: 'http://service', token: 't' });
+  assert.equal(data.icon, '/icon.svg');
+  await connector.image!(context, data.icon!);
+  assert.equal(asked.at(-1)!.path, '/icon.svg');
+});

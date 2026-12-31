@@ -57,6 +57,8 @@ export interface Alert {
 
 export interface Data {
   active: boolean;
+  /** Where the service's own logo is, as a path on it; `image` fetches it. */
+  icon?: string;
   views: Widget['views'];
   alerts?: Alert[];
   /** How many things wait for a person. */

@@ -31,13 +31,19 @@ export const connector: Connector = {
         title: word(a.name, 60), action: { id: a.id, label: word(a.name, 30), ...(a.confirm === true ? { confirm: true } : {}) },
       })));
     }
+    // Only a path on the app itself: nothing else is fetched with its token.
+    const icon = typeof app.icon === 'string' && /^\/(?!\/)[\w./?=&%-]{1,300}$/.test(app.icon) ? app.icon : undefined;
     return {
+      icon,
       active: app.active === true,
       alerts: list(app.alerts, 6).map((a, i) => ({
         id: `alert${i}`, level: a.level === 'error' || a.level === 'warning' ? a.level : 'info', title: word(app.name, 60), text: word(a.text),
       })),
       views,
     };
+  },
+  async image({ bytes, fields }, path) {
+    return bytes(path, auth(fields.token));
   },
   async act({ json, fields }, action) {
     if (!fields.token || !/^[\w-]{1,60}$/.test(action)) throw new Error('unknown action');

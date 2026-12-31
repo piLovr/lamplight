@@ -154,6 +154,10 @@ interface Cache {
 }
 
 /** The browser asks Lamplight for a cover, never the service. */
+/** The name under which the browser asks for a service's own logo. */
+const APP_ICON = 'app-icon';
+const MAX_ICON = 500_000;
+
 const withPictures = (id: string, view: Data['views'][number]): Data['views'][number] =>
   view.body.type !== 'covers' ? view : {
     ...view,
@@ -302,7 +306,8 @@ export class Connections {
       }
       const { alerts = [], active, views, waiting } = cache.data;
       const level = (['error', 'warning', 'info'] as const).find((l) => alerts.some((a) => a.level === l));
-      widgets.push({ ...base, active, views: views.map((v) => withPictures(saved.id, v)), ...(level ? { level } : {}), ...(waiting ? { waiting } : {}) });
+      const logo = cache.data.icon && connector.image ? `/api/image/${saved.id}/${APP_ICON}` : base.logo;
+      widgets.push({ ...base, logo, active, views: views.map((v) => withPictures(saved.id, v)), ...(level ? { level } : {}), ...(waiting ? { waiting } : {}) });
       attention.push(...alerts.map((a) => ({ ...a, id: `${saved.id}~${a.id}`, actions: a.actions ?? [] })));
     }
     return { widgets, attention };
@@ -312,11 +317,16 @@ export class Connections {
   async image(id: string, ref: string): Promise<{ type: string; data: Uint8Array } | undefined> {
     const saved = this.#saved().find((c) => c.id === id);
     const connector = saved && this.#connectors.get(saved.service)?.connector;
-    const offered = this.#cache.get(id)?.data?.views.some(({ body }) => body.type === 'covers' && body.items.some((i) => i.image === ref));
-    if (!saved || !connector?.image || !offered) return;
-    const picture = await connector.image(this.#context(saved, Date.now()), ref).catch(() => undefined);
-    // Never anything a browser would run.
-    return picture && /^image\/(jpeg|png|webp|gif)$/.test(picture.type) ? picture : undefined;
+    const data = this.#cache.get(id)?.data;
+    const logo = ref === APP_ICON ? data?.icon : undefined;
+    const cover = data?.views.some(({ body }) => body.type === 'covers' && body.items.some((i) => i.image === ref));
+    if (!saved || !connector?.image || !(logo ?? cover)) return;
+    const picture = await connector.image(this.#context(saved, Date.now()), logo ?? ref).catch(() => undefined);
+    if (!picture) return;
+    const type = picture.type.split(';')[0]!.trim();
+    // Never anything a browser would run. A logo may be a drawing, which the route locks in.
+    const fine = logo ? /^image\/(svg\+xml|jpeg|png|webp|gif|x-icon|vnd\.microsoft\.icon)$/.test(type) && picture.data.length <= MAX_ICON : /^image\/(jpeg|png|webp|gif)$/.test(type);
+    return fine ? { type, data: picture.data } : undefined;
   }
 
   #home?: Home;

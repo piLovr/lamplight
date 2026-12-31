@@ -20,6 +20,7 @@ What to build
 
 Rules for the JSON
 - lamplight: always 1. name: what a person calls this app.
+- icon: optional. The path on this app to its logo, SVG or PNG, at most 500 KB, such as /icon.svg. Serve it like the two routes above, without the app's login.
 - active: true while the app is doing something right now. The widget lights up then.
 - views: one to six. Each has a name, a number (value, label) and an optional list. List entries have a title and either a value (text) or a progress from 0 to 1.
 - alerts: empty when all is well. Otherwise { "level": "error" | "warning" | "info", "text": "..." }.
@@ -39,6 +40,7 @@ GET /.well-known/lamplight.json
 {
   "lamplight": 1,
   "name": "My app",
+  "icon": "/icon.svg",
   "active": true,
   "views": [{
     "name": "Now",
