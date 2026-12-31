@@ -526,5 +526,6 @@
   "device.loadHere": "System load",
   "device.disksHere": "Disks",
   "device.topHere": "Top programs",
-  "device.containersHere": "Containers"
+  "device.containersHere": "Containers",
+  "action.sure": "Sure?"
 }

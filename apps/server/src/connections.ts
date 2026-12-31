@@ -198,7 +198,11 @@ export class Connections {
       available: [...this.#connectors.values()].map(({ service, connector, strings }) => ({
         id: service.id, name: service.name, logo: logoUrl(service), port: service.port, tile: service.kind === 'Tile' || undefined, fields: connector.fields, strings,
       })),
-      connected: this.#saved().map((c) => ({ id: c.id, service: c.service, name: c.name, error: this.#cache.get(c.id)?.error, refresh: c.refresh ?? REFRESH.usual })),
+      connected: this.#saved().map((c) => {
+        // An address that is itself a password, such as a calendar link, stays here.
+        const secret = this.#connectors.get(c.service)?.connector.fields.some((f) => f.id === 'url' && f.secret);
+        return { id: c.id, service: c.service, name: c.name, address: secret ? undefined : page(this.#open(c.sealed).url), error: this.#cache.get(c.id)?.error, refresh: c.refresh ?? REFRESH.usual };
+      }),
     };
   }
 

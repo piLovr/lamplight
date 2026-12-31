@@ -34,17 +34,27 @@ export interface Place {
 
 export function found(places: Place[], list: ServiceList): Found[] {
   const taken = new Map<string, number>();
+  // Apps of one's own are all different, so they are told apart by where they answer.
+  const apps = new Set(list.connected.filter((c) => c.service === 'app').map((c) => c.address));
   for (const c of list.connected) taken.set(c.service, (taken.get(c.service) ?? 0) + 1);
   return places.flatMap((place) => place.containers.flatMap((c) => {
     const service = list.available.find((s) => s.id === c.known && s.fields.some((f) => f.id === 'url' || f.id === 'host'));
     if (!service || c.state !== 'running') return [];
+    const name = place.name ? `${c.title} (${place.name})` : c.title;
+    if (c.appPort) {
+      // Without a published port only a shared Docker network is left, by container name.
+      const published = c.tcp?.find((p) => p.private === c.appPort)?.public;
+      const address = published
+        ? (place.address ? `http://${place.address}:${published}` : '')
+        : (place.address === HOST ? `http://${c.name}:${c.appPort}` : '');
+      return address && apps.has(address) ? [] : [{ key: c.key, service: service.id, name, address }];
+    }
     const already = taken.get(service.id) ?? 0;
     if (already) {
       taken.set(service.id, already - 1);
       return [];
     }
     const port = likelyPort(c, service.port);
-    const name = place.name ? `${c.title} (${place.name})` : c.title;
     return [{ key: c.key, service: service.id, name, address: !port || !place.address ? '' : service.fields.some((f) => f.id === 'host') ? place.address : `http://${place.address}:${port}` }];
   }));
 }

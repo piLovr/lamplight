@@ -56,6 +56,8 @@ export function resolve(
     const logo = icon === 'letter' ? undefined
       : (library?.url(icon) ?? logoUrl(iconService) ?? (GENERIC.has(image) ? undefined : library?.brandFor(image)));
     const { labels, project, service: _composeService, ...rest } = c;
+    const port = Number(labels['lamplight.port']);
+    const appPort = !service && Number.isInteger(port) && port > 0 && port < 65536 ? port : undefined;
     return {
       ...rest,
       key,
@@ -66,7 +68,8 @@ export function resolve(
       color: mine.color ?? iconService?.color ?? service?.color ?? GREY,
       logo,
       nameFrom: mine.name ? 'you' : nameFrom,
-      known: service?.id,
+      known: service?.id ?? (appPort ? 'app' : undefined),
+      appPort,
       history: history.get(c.id) ?? [],
     };
   });

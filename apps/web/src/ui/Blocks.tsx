@@ -17,7 +17,22 @@ interface Props {
 }
 
 function ActionButton({ action, onAction, className = '' }: { action: Action; onAction: Props['onAction']; className?: string }) {
-  return <button className={`b s ${className}`} onClick={() => onAction(action.id)}>{say(action.label)}</button>;
+  const [armed, setArmed] = useState(false);
+  return (
+    <button
+      className={`b s ${className}${armed ? ' danger' : ''}`} onBlur={() => setArmed(false)}
+      onClick={(e) => {
+        if (action.confirm && !armed) {
+          e.currentTarget.focus();
+          return setArmed(true);
+        }
+        setArmed(false);
+        onAction(action.id);
+      }}
+    >
+      {armed ? t('action.sure') : say(action.label)}
+    </button>
+  );
 }
 
 const percent = (n: number) => `${Math.round(Math.max(0, Math.min(1, n)) * 100)}%`;

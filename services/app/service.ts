@@ -28,7 +28,7 @@ export const connector: Connector = {
     if (!views.length) throw new Error('the answer has no views');
     if (actions.length) {
       views[0]!.body.rows.push(...actions.map((a) => ({
-        title: word(a.name, 60), action: { id: a.id, label: word(a.name, 30) },
+        title: word(a.name, 60), action: { id: a.id, label: word(a.name, 30), ...(a.confirm === true ? { confirm: true } : {}) },
       })));
     }
     return {

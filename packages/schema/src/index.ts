@@ -10,6 +10,8 @@ export type Size = 's' | 'w' | 'l' | 'x';
 export interface Action {
   id: string;
   label: Text;
+  /** Asked twice before it runs. */
+  confirm?: boolean;
 }
 
 export interface Row {
@@ -221,6 +223,8 @@ export interface Container extends Omit<RawContainer, 'labels' | 'project' | 'se
   nameFrom: 'you' | 'label' | 'catalog' | 'image' | 'container';
   /** The id of the service it was recognised as. */
   known?: string;
+  /** Where an app of one's own answers inside its container, from its `lamplight.port` label. */
+  appPort?: number;
   /** CPU in percent, the latest last. */
   history: number[];
 }
@@ -248,7 +252,7 @@ export interface ServiceList {
     strings: Record<string, string>;
   }[];
   /** `refresh` is how often it is asked while someone looks, in milliseconds. */
-  connected: { id: string; service: string; name: string; error?: string; refresh: number }[];
+  connected: { id: string; service: string; name: string; address?: string; error?: string; refresh: number }[];
 }
 
 export interface VolumeInfo {
