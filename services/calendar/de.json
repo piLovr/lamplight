@@ -1,6 +1,4 @@
 {
-  "url": "iCal-Link (bei Google „Privatadresse im iCal-Format“)",
-  "week": "Woche",
-  "month": "Monat",
-  "agenda": "Liste"
+  "url": "iCal-Link",
+  "help": "Füge den Link eines beliebigen Kalender-Abos ein: Müllabfuhr, Schulferien, Sport oder dein eigener Kalender bei Google, Apple, Outlook oder Nextcloud. Links mit webcal:// gehen auch. Bei Google Kalender: Einstellungen des Kalenders, „Kalender integrieren“, „Privatadresse im iCal-Format“. Füge einen Link nach dem anderen hinzu. Jeder wird ein eigener Kalender im Kalender-Widget, neben Radicale, Sonarr und Radarr. Ein Klick blendet ihn dort aus und wieder ein."
 }

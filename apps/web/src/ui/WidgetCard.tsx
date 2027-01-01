@@ -38,6 +38,7 @@ interface Props {
   /** More menu entries, for a widget with a container or a page. */
   container: (address: string) => { running: boolean; ram: number; run: (action: string) => void } | undefined;
   without?: string[];
+  onWithout: (without: string[]) => void;
   menuItems?: { label: string; detail?: string; confirm?: boolean; run: () => void }[];
 }
 
@@ -139,7 +140,7 @@ export function WidgetCard(props: Props) {
       <div className="body">
         <Blocks
           body={current.body} size={size} cols={props.cols} minimal={look.text === 'minimal'} onAction={props.onAction}
-          filter={props.filter} onFilter={props.onFilter} onShow={props.onShowContainer} container={props.container} without={props.without}
+          filter={props.filter} onFilter={props.onFilter} onShow={props.onShowContainer} container={props.container} without={props.without} onWithout={props.onWithout}
         />
       </div>
 

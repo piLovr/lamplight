@@ -17,22 +17,23 @@ interface Props {
   settings: Settings;
   onChange: (settings: Settings) => void;
   onResize: (size: Size) => void;
+  /** Adds one more calendar. */
+  onSubscribe: () => void;
   onClose: () => void;
 }
 
 /** What can be chosen for one widget. */
-export function WidgetSettings({ widget, library, size, sites, settings, onChange, onResize, onClose }: Props) {
+export function WidgetSettings({ widget, library, size, sites, settings, onChange, onResize, onSubscribe, onClose }: Props) {
   const pref = settings.widgets?.[widget.id] ?? {};
   const [picking, setPicking] = useState<'library' | 'own'>();
   const set = (change: WidgetPref) => onChange({ ...settings, widgets: { ...settings.widgets, [widget.id]: { ...pref, ...change } } });
   const tabs = widget.views.map((v) => v.id);
   const people = [...new Set(widget.all.flatMap((v) => (v.body.type === 'list' ? (v.body.filters ?? []) : [])))];
   // Single rows or calendars that can be left out.
-  const parts = [...new Set(widget.all.flatMap(({ body: b }) => (b.type === 'list' && b.choose ? b.rows.map((r) => say(r.title)) : b.type === 'calendar' ? b.events.flatMap((e) => e.source ?? []) : [])))];
+  const parts = [...new Set(widget.all.flatMap(({ body: b }) => (b.type === 'list' && b.choose ? b.rows.map((r) => say(r.title)) : b.type === 'calendar' ? [...(b.calendars ?? []).map((c) => c.name), ...b.events.flatMap((e) => e.source ?? [])] : [])))];
   const without = pref.without ?? [];
-  // A calendar without events right now can still be brought back; a row that is gone cannot.
-  const rows = widget.all.some(({ body: b }) => b.type === 'list' && b.choose);
-  const entries = [...new Set(rows ? parts : [...parts, ...without])].slice(0, 60);
+  const entries = parts.slice(0, 60);
+  const calendars = widget.source === 'calendar';
   const copy = settings.copies?.some((c) => c.id === widget.id);
 
   return (
@@ -106,15 +107,17 @@ export function WidgetSettings({ widget, library, size, sites, settings, onChang
           <p className="mu sm">{t('widget.opens.hint')}</p>
         </div>
       )}
-      {entries.length > 1 && (
+      {(entries.length > 1 || calendars) && (
         <div>
-          <span className="label">{t('widget.entries')}</span>
+          <span className="label">{t(calendars ? 'calendar.which' : 'widget.entries')}</span>
           <div className="chips">
             {entries.map((name) => {
               const on = !without.includes(name);
               return <button key={name} className="chip" data-on={on ? '1' : '0'} aria-pressed={on} onClick={() => set({ without: on ? [...without, name] : without.filter((x) => x !== name) })}>{name}</button>;
             })}
+            {calendars && <button className="b" onClick={onSubscribe}>+ {t('calendar.subscribe')}</button>}
           </div>
+          {calendars && <p className="mu sm">{t('calendar.hint')}</p>}
         </div>
       )}
       {people.length > 0 && (

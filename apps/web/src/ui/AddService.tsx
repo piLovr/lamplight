@@ -20,6 +20,8 @@ interface Props {
   added: string[];
   onAdd: (id: string) => void;
   onClose: () => void;
+  /** The service to begin with. */
+  start?: string;
 }
 
 interface Chosen {
@@ -29,11 +31,11 @@ interface Chosen {
 }
 
 /** Everything that can go on the overview, in one place. */
-export function AddService({ containers, machines, removed, onRestore, optional, added, onAdd, onClose }: Props) {
+export function AddService({ containers, machines, removed, onRestore, optional, added, onAdd, onClose, start }: Props) {
   const devices = new Map<string, Widget[]>();
   for (const w of optional) devices.set(say(w.optional!.device), [...(devices.get(say(w.optional!.device)) ?? []), w]);
   const [list, setList] = useState<ServiceList>();
-  const [chosen, setChosen] = useState<Chosen>();
+  const [chosen, setChosen] = useState<Chosen | undefined>(start ? { service: start } : undefined);
   const [typed, setTyped] = useState('');
   const [result, setResult] = useState<ReturnType<typeof detect>>();
   const [message, setMessage] = useState('');

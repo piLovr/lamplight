@@ -24,6 +24,7 @@ interface Props {
   container?: (address: string) => { running: boolean; ram: number; run: (action: string) => void } | undefined;
   /** Rows a person chose not to see. */
   without?: string[];
+  onWithout?: (without: string[]) => void;
 }
 
 const percent = (n: number) => `${Math.round(Math.max(0, Math.min(1, n)) * 100)}%`;
@@ -34,7 +35,7 @@ function Cover({ href, children }: { href?: string; children: ReactNode }) {
 }
 
 /** Draws one of the building blocks a widget consists of. */
-export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, onShow, choice, container, without: hidden }: Props) {
+export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, onShow, choice, container, without: hidden, onWithout }: Props) {
   const [details, setDetails] = useState<Row>();
   const [option, setOption] = useState<string>();
   const [without, setWithout] = useState<string[]>([]);
@@ -49,7 +50,7 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
       const tabs = body.options.map((o) => (
         <button key={o.id} className="tab" data-on={o.id === current.id ? '1' : '0'} aria-pressed={o.id === current.id} onClick={() => setOption(o.id)}>{say(o.label)}</button>
       ));
-      return <Blocks {...{ size, cols, minimal, onAction, filter, onFilter, onShow, container }} without={hidden} body={current.body} choice={body.options.length > 1 && <div className="filters">{tabs}</div>} />;
+      return <Blocks {...{ size, cols, minimal, onAction, filter, onFilter, onShow, container, onWithout }} without={hidden} body={current.body} choice={body.options.length > 1 && <div className="filters">{tabs}</div>} />;
     }
     case 'lines': {
       const max = Math.max(1, ...body.lines.flat()) * 1.1;
@@ -214,7 +215,7 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
         </div>
       );
     case 'calendar':
-      return <Calendar body={body} size={size} cols={cols} without={hidden} />;
+      return <Calendar body={body} size={size} cols={cols} without={hidden} onWithout={onWithout} />;
     case 'covers': {
       const n = cols === 2 ? 3 : size === 'x' ? 6 : 3;
       return (

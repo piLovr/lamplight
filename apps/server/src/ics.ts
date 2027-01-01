@@ -1,4 +1,6 @@
 // Events out of an iCal file, for the services that show a calendar.
+import type { CalendarEvent } from '@lamplight/schema';
+
 const DAY = 86_400_000;
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -22,11 +24,23 @@ function written({ allDay, utc }: Start, at: number): string {
 function repeat(start: number, rule: string, from: number, to: number): number[] {
   const r = Object.fromEntries(rule.split(';').map((p) => p.split('=')));
   const every = Number(r.INTERVAL) || 1;
-  const until = r.UNTIL ? (parse(r.UNTIL)?.at ?? to) : to;
+  const end = r.UNTIL ? parse(r.UNTIL) : undefined;
+  // A last day without a time includes that day.
+  const until = end ? end.at + (end.allDay ? DAY - 1 : 0) : to;
   let left = Number(r.COUNT) || Infinity;
   const out: number[] = [];
   const first = new Date(start);
   const weekdays = r.BYDAY?.split(',').map((d: string) => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(d.slice(-2)));
+  // "2TU" is the second Tuesday of a month, "-1FR" its last Friday.
+  const nth = r.BYDAY?.split(',').some((d: string) => /\d/.test(d)) ? (r.BYDAY.split(',') as string[]) : undefined;
+  const dates = r.BYMONTHDAY?.split(',').map(Number);
+  const inMonth = (d: Date) => {
+    const date = d.getUTCDate();
+    const left = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate() - date;
+    if (nth) return nth.some((_, i) => weekdays![i] === d.getUTCDay() && [Math.ceil(date / 7), -Math.ceil((left + 1) / 7)].includes(parseInt(nth[i]!)));
+    if (dates) return dates.includes(date) || dates.includes(-left - 1);
+    return date === first.getUTCDate();
+  };
   const monday = (at: number) => Math.floor(at / DAY) - ((new Date(at).getUTCDay() + 6) % 7);
   for (let at = start, i = 0; at <= Math.min(to, until) && left > 0 && i < 20_000; i++, at += DAY) {
     const d = new Date(at);
@@ -35,8 +49,8 @@ function repeat(start: number, rule: string, from: number, to: number): number[]
     const hit =
       r.FREQ === 'DAILY' ? days % every === 0 :
       r.FREQ === 'WEEKLY' ? ((monday(at) - monday(start)) / 7) % every === 0 && (weekdays ?? [first.getUTCDay()]).includes(d.getUTCDay()) :
-      r.FREQ === 'MONTHLY' ? months % every === 0 && d.getUTCDate() === first.getUTCDate() :
-      r.FREQ === 'YEARLY' ? months % (12 * every) === 0 && d.getUTCDate() === first.getUTCDate() :
+      r.FREQ === 'MONTHLY' ? months % every === 0 && inMonth(d) :
+      r.FREQ === 'YEARLY' ? months % (12 * every) === 0 && inMonth(d) :
       days === 0;
     if (!hit) continue;
     left--;
@@ -45,27 +59,48 @@ function repeat(start: number, rule: string, from: number, to: number): number[]
   return out;
 }
 
-export function events(ics: string, now: number, color = '#ffd3a3') {
-  const lines = ics.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
-  const out: { at: string; title: string; color: string }[] = [];
+export function events(ics: string, now: number, color?: string) {
+  const all: Record<string, string>[] = [];
   let event: Record<string, string> | undefined;
-  for (const line of lines) {
+  let inside = 0;
+  for (const line of ics.replace(/\r?\n[ \t]/g, '').split(/\r?\n/)) {
     if (line === 'BEGIN:VEVENT') event = {};
     else if (line === 'END:VEVENT' && event) {
-      const start = parse(event.DTSTART ?? '');
-      if (start && event.STATUS !== 'CANCELLED') {
-        const from = now - 8 * DAY;
-        const to = now + 62 * DAY;
-        const days = event.RRULE ? repeat(start.at, event.RRULE, from, to) : start.at >= from && start.at <= to ? [start.at] : [];
-        const title = (event.SUMMARY ?? '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').slice(0, 120);
-        for (const at of days) out.push({ at: written(start, at), title, color });
-      }
+      all.push(event);
       event = undefined;
-    } else if (event) {
+    } else if (line.startsWith('BEGIN:')) inside++; // A reminder within an event has times of its own.
+    else if (line.startsWith('END:')) inside--;
+    else if (event && inside <= 1) {
       const colon = line.indexOf(':');
       const key = line.slice(0, colon).split(';')[0]!;
-      event[key] ??= line.slice(colon + 1);
+      const value = line.slice(colon + 1);
+      if (key === 'EXDATE' && event[key]) event[key] += `,${value}`;
+      else event[key] ??= value;
     }
   }
-  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 300);
+  // One date of a series that was moved or called off stands in an entry of its own.
+  const moved = new Set(all.flatMap((e) => (e['RECURRENCE-ID'] ? [`${e.UID} ${parse(e['RECURRENCE-ID'])?.at}`] : [])));
+  const from = now - 8 * DAY;
+  const to = now + 62 * DAY;
+  const out: CalendarEvent[] = [];
+  for (const e of all) {
+    const start = parse(e.DTSTART ?? '');
+    if (!start || e.STATUS === 'CANCELLED') continue;
+    const length = (parse(e.DTEND ?? '')?.at ?? start.at) - start.at;
+    // A party past midnight is no second day.
+    const more = length < DAY ? 0 : Math.min(400, Math.ceil(length / DAY) - 1);
+    const first = from - more * DAY;
+    const skipped = new Set((e.EXDATE ?? '').split(',').map((d) => parse(d)?.at));
+    const days = (e.RRULE ? repeat(start.at, e.RRULE, first, to) : start.at >= first && start.at <= to ? [start.at] : [])
+      .filter((at) => !skipped.has(at) && (e['RECURRENCE-ID'] || !moved.has(`${e.UID} ${at}`)));
+    const title = (e.SUMMARY ?? '').replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').slice(0, 120);
+    for (const at of days) {
+      for (let day = 0; day <= more; day++) {
+        const then = at + day * DAY;
+        if (then < from || then > to) continue;
+        out.push({ at: day ? written({ ...start, allDay: true }, then) : written(start, then), title, ...(color ? { color } : {}), ...(day ? { more: true } : {}) });
+      }
+    }
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 400);
 }

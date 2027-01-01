@@ -45,7 +45,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [done, setDone] = useState(false);
   const [page, setPage] = useState(pageFromHash);
   const [customize, setCustomize] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<boolean | string>(false);
   /** The container Tasks should open on. */
   const [focus, setFocus] = useState<string>();
   const saveTimer = useRef<number>(undefined);
@@ -158,13 +158,14 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           ) : (
             state && <Overview
               state={state} settings={settings} onChange={save} onAction={act} icons={look.icons} onShow={show}
-              onContainer={(id, action) => run(api.container(id, action))} onOverride={(c) => run(api.override(c))}
+              onContainer={(id, action) => run(api.container(id, action))} onOverride={(c) => run(api.override(c))} onConnect={setAdding}
             />
           )}
         </main>
       </div>
       {adding && (
         <AddService
+          start={adding === true ? undefined : adding}
           containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []}
           removed={shown(state?.widgets ?? [], settings).filter((w) => settings.hidden.includes(w.id))}
           onRestore={(id) => save({ ...settings, hidden: settings.hidden.filter((h) => h !== id) })}

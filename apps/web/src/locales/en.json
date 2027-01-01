@@ -680,5 +680,11 @@
   "add.noPort": "No port",
   "home.hideAll": "Hide all",
   "home.showAll": "Show all",
-  "home.allHidden": "Everything is hidden. Use “Choose what shows” to bring back what you want to see."
+  "home.allHidden": "Everything is hidden. Use “Choose what shows” to bring back what you want to see.",
+  "calendar.hide": "Hide {name}",
+  "calendar.show": "Show {name}",
+  "calendar.failed": "Cannot be read: {reason}",
+  "calendar.which": "Calendars",
+  "calendar.subscribe": "Subscribe to a calendar",
+  "calendar.hint": "Radicale, Sonarr and Radarr appear here by themselves once they are connected. A subscription is ended on the Services page."
 }

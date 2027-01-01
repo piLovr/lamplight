@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { connect as connectPlain, isIP } from 'node:net';
 import { connect } from 'node:tls';
 import { pathToFileURL } from 'node:url';
-import type { Action, Attention, Block, CalendarEvent, Details, Home, ServiceList, Widget } from '@lamplight/schema';
+import type { Action, Attention, Block, CalendarEvent, CalendarSource, Details, Home, ServiceList, Widget } from '@lamplight/schema';
 import type { Connector, Context, Data, Part, Request, Socket, Talk } from '../../../packages/schema/src/connector.ts';
 import { logoUrl } from './catalog.ts';
 import { events } from './ics.ts';
@@ -253,11 +253,42 @@ const offers = (data?: Data): Action[] => [
   ]),
 ];
 
-/** What every service has in its calendar, as one. */
-function calendar(sources: { name: string; color?: string; events: CalendarEvent[] }[]): Widget | undefined {
-  if (sources.length < 2) return;
-  const events = sources.flatMap((s) => s.events.map((e) => ({ ...e, color: e.color ?? s.color, source: s.name })));
-  const view = (mode: 'week' | 'month' | 'agenda') => ({ id: mode, label: { t: `view.${mode}` }, body: { type: 'calendar' as const, mode, events } });
+const PALETTE = ['#ffd3a3', '#8ac1ff', '#8fe0b0', '#c3afff', '#ffa098', '#f4a3d0', '#7fd8d8', '#d3d1ca'];
+
+interface Feed {
+  /** The connection, and what its service calls its calendars. */
+  name: string;
+  color?: string;
+  events: CalendarEvent[];
+  calendars?: CalendarSource[];
+  error?: string;
+  /** Subscribed to, so it is worth a calendar even on its own. */
+  alone?: boolean;
+}
+
+/** What every service has in its calendar, as one; each calendar can be told apart and hidden. */
+function calendar(feeds: Feed[]): Widget | undefined {
+  if (feeds.length < 2 && !feeds.some((f) => f.alone)) return;
+  const calendars: CalendarSource[] = [];
+  const events: CalendarEvent[] = [];
+  let next = 0;
+  const unique = (name: string, feed: string) => {
+    const taken = (n: string) => calendars.some((c) => c.name === n);
+    let found = taken(name) && feed !== name ? `${name} (${feed})` : name;
+    for (let n = 2; taken(found); n++) found = `${name} ${n}`;
+    return found;
+  };
+  for (const f of feeds) {
+    const color = f.color ?? PALETTE[next++ % PALETTE.length]!;
+    const names = new Map<string | undefined, string>();
+    for (const c of f.calendars ?? [{ name: f.name, color, ...(f.error ? { error: f.error } : {}) }]) {
+      const name = unique(c.name, f.name);
+      names.set(f.calendars ? c.name : undefined, name);
+      calendars.push({ ...c, name });
+    }
+    events.push(...f.events.map((e) => ({ ...e, color: e.color ?? color, source: names.get(f.calendars ? e.source : undefined) })));
+  }
+  const view = (mode: 'week' | 'month' | 'agenda') => ({ id: mode, label: { t: `view.${mode}` }, body: { type: 'calendar' as const, mode, events, calendars } });
   return { id: 'calendar', title: { t: 'widget.calendar' }, color: '#8ac1ff', active: false, size: 'l', sizes: ['s', 'w', 'l', 'x'], views: [view('week'), view('month'), view('agenda')] };
 }
 
@@ -320,6 +351,8 @@ export class Connections {
       if (value) kept[field.id] = value;
       else if (!field.optional) return;
     }
+    // Calendars are often handed out as "webcal://", which is https under another name.
+    if (kept.url) kept.url = kept.url.replace(/^webcals?:\/\//i, 'https://');
     const needsAddress = entry.connector.fields.some((field) => field.id === 'url');
     if (needsAddress && (!/^https?:\/\//i.test(kept.url ?? '') || !URL.canParse(kept.url!))) return;
     const saved: Saved = { id: randomUUID(), service, name: name.trim() || entry.service.name, sealed: this.#seal(kept) };
@@ -396,7 +429,7 @@ export class Connections {
     const attention: Attention[] = [];
     let containerPage: string | undefined;
     const sites: { name: string; port: number }[] = [];
-    const calendars: Parameters<typeof calendar>[0] = [];
+    const calendars: Feed[] = [];
     for (const saved of this.#saved()) {
       const entry = this.#connectors.get(saved.service);
       if (!entry) continue;
@@ -411,6 +444,11 @@ export class Connections {
       const base = {
         id: saved.id, service: saved.service, open: secret ? undefined : page(this.#open(saved.sealed).url), title: saved.name, color: service.color, logo: logoUrl(service), size: connector.size, sizes: connector.sizes,
       };
+      if (connector.feeds) {
+        const name = saved.name === service.name ? (cache.data?.name ?? saved.name) : saved.name;
+        calendars.push({ name, events: cache.error ? [] : (cache.data?.events ?? []), color: cache.data?.events?.find((e) => e.color)?.color, error: cache.error, alone: true });
+        continue;
+      }
       // Old numbers would look current, so a failure replaces them.
       const joined = same.length > 1 && connector.together!(
         same.map((c): Part => ({ name: c.name, url: secret ? undefined : page(this.#open(c.sealed).url), data: this.#entry(c.id).error ? undefined : this.#entry(c.id).data })),
@@ -427,8 +465,9 @@ export class Connections {
       const data = joined || cache.data!;
       const { alerts = [], active, views, waiting } = data;
       sites.push(...(data.sites ?? []));
-      const events = data.events ?? blocks(data).find((b) => b.type === 'calendar')?.events;
-      if (events?.length) calendars.push({ name: saved.name, color: service.color, events });
+      const own = blocks(data).find((b) => b.type === 'calendar');
+      const events = data.events ?? own?.events;
+      if (events) calendars.push({ name: saved.name, color: service.color, events, calendars: own?.calendars });
       const level = (['error', 'warning', 'info'] as const).find((l) => alerts.some((a) => a.level === l));
       const manager = data.containerPage && page(this.#open(saved.sealed).url);
       if (manager) containerPage ??= manager + data.containerPage;

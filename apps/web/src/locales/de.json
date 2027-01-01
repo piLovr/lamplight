@@ -680,5 +680,11 @@
   "add.noPort": "Kein Port",
   "home.hideAll": "Alles ausblenden",
   "home.showAll": "Alles einblenden",
-  "home.allHidden": "Alles ist ausgeblendet. Über „Auswählen, was erscheint“ holst du zurück, was du sehen willst."
+  "home.allHidden": "Alles ist ausgeblendet. Über „Auswählen, was erscheint“ holst du zurück, was du sehen willst.",
+  "calendar.hide": "{name} ausblenden",
+  "calendar.show": "{name} einblenden",
+  "calendar.failed": "Nicht lesbar: {reason}",
+  "calendar.which": "Kalender",
+  "calendar.subscribe": "Kalender abonnieren",
+  "calendar.hint": "Radicale, Sonarr und Radarr erscheinen hier von selbst, sobald sie verbunden sind. Ein Abo beendest du auf der Seite „Dienste“."
 }

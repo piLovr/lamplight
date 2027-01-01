@@ -81,6 +81,8 @@ export interface Alert {
 
 export interface Data {
   active: boolean;
+  /** What it calls itself, for a connection that was not given a name. */
+  name?: string;
   /** Where the service's own logo is, as a path on it; `image` fetches it. */
   icon?: string;
   views: Widget['views'];
@@ -112,6 +114,8 @@ export interface Connector {
   always?: boolean;
   /** The action that installs newer images for all containers. */
   installs?: string;
+  /** Only adds to the calendar that shows all of them, and has no widget of its own. */
+  feeds?: boolean;
   /** Draws several connections as one widget. */
   together?(parts: Part[], t: Context['t']): Data;
   /** A cover that `poll` named in its last answer. */

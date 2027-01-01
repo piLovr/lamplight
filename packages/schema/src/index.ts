@@ -66,6 +66,16 @@ export interface CalendarEvent {
   color?: string;
   /** Which calendar it is from, where several are shown together. */
   source?: string;
+  /** A further day of something that began earlier. */
+  more?: boolean;
+}
+
+/** One of the calendars shown together. */
+export interface CalendarSource {
+  name: string;
+  color: string;
+  /** Why it cannot be read right now. */
+  error?: string;
 }
 
 export interface Dot {
@@ -81,7 +91,7 @@ export type Block =
       brief?: boolean;
       /** A person may hide single rows in the widget's settings. */
       choose?: boolean }
-  | { type: 'calendar'; mode: 'week' | 'month' | 'agenda'; events: CalendarEvent[] }
+  | { type: 'calendar'; mode: 'week' | 'month' | 'agenda'; events: CalendarEvent[]; calendars?: CalendarSource[] }
   | {
       type: 'system';
       bays: { label: string; kind: 'hdd' | 'ssd' | 'empty'; fill?: number; temperature?: number }[];

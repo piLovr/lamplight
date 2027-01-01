@@ -75,12 +75,14 @@ test('several calendars become one widget, each with its name', async () => {
     `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;VALUE=DATE:${day}\r\nSUMMARY:${url.includes('one') ? 'Dentist' : 'Lecture'}\r\nEND:VEVENT\r\nEND:VCALENDAR`);
   const connections = new Connections(new Store(':memory:'), connectors, secretKey(), request);
   await connections.add('calendar', 'Private', { url: 'https://one.example.net/a.ics' });
-  assert.equal(connections.state(Date.now()).widgets.some((w) => w.id === 'calendar'), false);
-  await connections.add('calendar', 'Work', { url: 'https://two.example.net/b.ics' });
+  assert.deepEqual(connections.state(Date.now()).widgets.map((w) => w.id), ['calendar']);
+  await connections.add('calendar', 'Work', { url: 'webcal://two.example.net/b.ics' });
   const merged = connections.state(Date.now()).widgets.find((w) => w.id === 'calendar')!;
   const body = merged.views[0]!.body;
   assert.ok(body.type === 'calendar');
   assert.deepEqual(body.events.map((e) => [e.title, e.source]).sort(), [['Dentist', 'Private'], ['Lecture', 'Work']]);
+  assert.deepEqual(body.calendars!.map((c) => c.name), ['Private', 'Work']);
+  assert.notEqual(body.calendars![0]!.color, body.calendars![1]!.color);
 });
 
 test('hiding something on the Home page takes it off the widget at once', async () => {
@@ -96,4 +98,31 @@ test('hiding something on the Home page takes it off the widget at once', async 
   store.set('home.hidden', ['light.shelf']);
   await all.rehide();
   assert.deepEqual(titles(), ['light.desk']);
+});
+
+test('each calendar of Radicale, each subscription and Sonarr can be told apart', async () => {
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const ics = (title: string) => `BEGIN:VCALENDAR\r\nX-WR-CALNAME:Family\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;VALUE=DATE:${day.replaceAll('-', '')}\r\nSUMMARY:${title}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const entry = (path: string, name: string, color = '') => `<response><href>/sam/${path}/</href><propstat><prop><resourcetype><C:calendar/></resourcetype><displayname>${name}</displayname>${color}</prop></propstat></response>`;
+  const request: Fetch = async (url) => {
+    const { hostname, pathname } = new URL(url);
+    if (hostname === 'broken.example.net') return new Response('', { status: 404 });
+    if (hostname === 'feed.example.net') return new Response(ics('Dentist'));
+    if (hostname === 'sonarr') return Response.json(pathname.endsWith('/calendar') ? [{ airDateUtc: `${day}T20:00:00Z`, seasonNumber: 1, episodeNumber: 2, series: { title: 'Northern Light' } }] : pathname.endsWith('/series') ? [] : { totalRecords: 0, records: [] });
+    if (pathname === '/sam/') return new Response(`<multistatus>${entry('a', 'Family', '<I:calendar-color>#112233FF</I:calendar-color>')}${entry('b', 'Empty')}</multistatus>`);
+    return new Response(pathname === '/sam/a/' ? ics('Party') : 'BEGIN:VCALENDAR\r\nEND:VCALENDAR');
+  };
+  const connections = new Connections(new Store(':memory:'), connectors, secretKey(), request);
+  await connections.add('radicale', '', { url: 'http://radicale:5232', user: 'sam', password: 'x' });
+  await connections.add('calendar', '', { url: 'https://feed.example.net/a.ics' });
+  await connections.add('sonarr', '', { url: 'http://sonarr:8989', apiKey: 'x' });
+  await connections.add('calendar', 'School', { url: 'https://broken.example.net/b.ics' });
+  const { widgets } = connections.state(Date.now());
+  assert.deepEqual(widgets.map((w) => w.title), [{ t: 'widget.calendar' }, 'Radicale', 'Sonarr']);
+  const body = widgets[0]!.views[0]!.body;
+  assert.ok(body.type === 'calendar');
+  // Two calendars of one name stay apart, an empty one is there, and a broken one says so.
+  assert.deepEqual(body.calendars!.map((c) => [c.name, c.error]), [['Family', undefined], ['Empty', undefined], ['Family 2', undefined], ['Sonarr', undefined], ['School', 'answered 404']]);
+  assert.equal(body.calendars![0]!.color, '#112233');
+  assert.deepEqual(body.events.map((e) => [e.title, e.source]), [['Party', 'Family'], ['Dentist', 'Family 2'], ['Northern Light S01E02', 'Sonarr']]);
 });

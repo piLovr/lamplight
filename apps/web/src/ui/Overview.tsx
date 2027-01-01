@@ -22,6 +22,8 @@ interface Props {
   onContainer: (id: string, action: ContainerAction) => void;
   onShow: (key: string) => void;
   onOverride: (changes: Changes) => void;
+  /** Opens the form of one service. */
+  onConnect: (service: string) => void;
 }
 
 /** Follows the pointer until it is released. */
@@ -37,7 +39,7 @@ function track(onMove: (e: PointerEvent) => void, onEnd: () => void) {
   window.addEventListener('pointercancel', end);
 }
 
-export function Overview({ state, settings, onChange, onAction, icons, onContainer, onShow, onOverride }: Props) {
+export function Overview({ state, settings, onChange, onAction, icons, onContainer, onShow, onOverride, onConnect }: Props) {
   const [edited, setEdited] = useState<string>();
   const containers = state.tasks?.containers ?? [];
   // Programs on other machines can be stopped from here too.
@@ -213,7 +215,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
 
       {!all.length && <p className="pn">{t('overview.empty')}</p>}
       {all.filter((w) => w.id === configured).map((w) => (
-        <WidgetSettings key={w.id} sites={(state.sites ?? []).filter((s) => s.port === Number(URL.parse(w.open ?? '')?.port))} library={state.tasks?.library ?? []} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onClose={() => setConfigured(undefined)} />
+        <WidgetSettings key={w.id} sites={(state.sites ?? []).filter((s) => s.port === Number(URL.parse(w.open ?? '')?.port))} library={state.tasks?.library ?? []} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onSubscribe={() => { setConfigured(undefined); onConnect('calendar'); }} onClose={() => setConfigured(undefined)} />
       ))}
 
       {editing_ && (
@@ -234,6 +236,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
                 return c && { running: c.state === 'running', ram: c.ram, run: (action) => onContainer(c.id, action as ContainerAction) };
               }}
               without={settings.widgets?.[w.id]?.without}
+              onWithout={(without) => onChange({ ...settings, widgets: { ...settings.widgets, [w.id]: { ...settings.widgets?.[w.id], without } } })}
               url={settings.widgets?.[w.id]?.site ? `https://${settings.widgets[w.id]!.site}` : address(w.open, location.hostname)} onSettings={() => setConfigured(w.id)} onShowContainer={onShow}
               filter={settings.widgets?.[w.id]?.filter ?? ''}
               onFilter={(filter) => onChange({ ...settings, widgets: { ...settings.widgets, [w.id]: { ...settings.widgets?.[w.id], filter } } })}

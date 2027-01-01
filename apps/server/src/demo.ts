@@ -251,9 +251,10 @@ export class Demo implements Source {
 
       widget('calendar', t('demo.calendar'), '#ffd3a3', 'x', ['w', 'l', 'x'], (['week', 'month', 'agenda'] as const).map((mode): [string, Block] => [mode, {
         type: 'calendar', mode,
-        events: [[0, '20:15', 'Northern Light S02 E07', '#5fcdf5'], [0, '16:30', 'Dentist', '#8ac1ff'], [1, '18:30', 'Small Kitchen S01 E08', '#5fcdf5'], [3, '', 'Backup to the cellar', '#d3d1ca'], [5, '09:00', 'Lecture', '#c3afff']].map(([days, time, title, color]) => {
+        calendars: [['Family', '#8ac1ff'], ['University', '#c3afff'], ['Home', '#d3d1ca'], ['Sonarr', '#5fcdf5'], ['Radarr', '#ffcf53']].map(([name, color]) => ({ name: name!, color: color! })),
+        events: [[0, '20:15', 'Northern Light S02 E07', '#5fcdf5', 'Sonarr'], [0, '16:30', 'Dentist', '#8ac1ff', 'Family'], [1, '18:30', 'Small Kitchen S01 E08', '#5fcdf5', 'Sonarr'], [3, '', 'Backup to the cellar', '#d3d1ca', 'Home'], [5, '09:00', 'Lecture', '#c3afff', 'University'], [6, '', 'The Last Ferry', '#ffcf53', 'Radarr']].map(([days, time, title, color, source]) => {
           const day = new Date(Date.now() + Number(days) * 86_400_000).toISOString().slice(0, 10);
-          return { at: time ? `${day}T${time}` : day, title: String(title), color: String(color) };
+          return { at: time ? `${day}T${time}` : day, title: String(title), color: String(color), source: String(source) };
         }),
       }])),
 
