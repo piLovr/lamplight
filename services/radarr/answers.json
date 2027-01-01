@@ -21,5 +21,24 @@
       },
       "digitalRelease": "2027-01-05T00:00:00Z"
     }
-  ]
+  ],
+  "/api/v3/movie": [
+    {
+      "title": "Paper Boats",
+      "monitored": true,
+      "hasFile": false,
+      "isAvailable": true
+    },
+    {
+      "title": "Low Water",
+      "monitored": true,
+      "hasFile": false,
+      "isAvailable": false
+    },
+    {
+      "title": "Late Train",
+      "hasFile": true
+    }
+  ],
+  "/api/v3/command": {}
 }

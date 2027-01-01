@@ -119,7 +119,11 @@ func (l *Link) Run(ctx context.Context) {
 			failing = false
 		}
 		for _, cmd := range a.Commands {
-			log.Printf("%s container %.12s, asked for in the dashboard", cmd.Action, cmd.ID)
+			if cmd.Action == docker.Updates {
+				log.Printf("looking for newer images, asked for in the dashboard")
+			} else {
+				log.Printf("%s container %.12s, asked for in the dashboard", cmd.Action, cmd.ID)
+			}
 			if l.Docker == nil {
 				continue
 			}
@@ -185,7 +189,7 @@ func (l *Link) gather(ctx context.Context) (body, error) {
 	out := body{Report: docker.Report{Containers: []docker.Container{}}}
 	if l.Docker != nil {
 		r, err := l.Docker.Report(ctx)
-		if err != nil && l.System == nil {
+		if err != nil && (l.System == nil || l.Volumes != nil) {
 			return out, err
 		}
 		if err == nil {
@@ -194,8 +198,13 @@ func (l *Link) gather(ctx context.Context) (body, error) {
 	}
 	if l.System != nil {
 		s := l.System()
+		if s.OS == "" {
+			s.OS = out.Report.OS
+		}
 		out.System = &s
-		out.CPUs, out.Memory = s.CPUs, s.Memory
+		if out.Memory == 0 {
+			out.CPUs, out.Memory = s.CPUs, s.Memory
+		}
 	}
 	if l.Limits != nil {
 		out.Limits = l.Limits()

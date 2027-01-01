@@ -2,5 +2,22 @@
   "/ready": {
     "status": 200,
     "readyConnections": 4
-  }
+  },
+  "/config": {
+    "version": 1,
+    "config": {
+      "ingress": [
+        {
+          "hostname": "media.example.net"
+        },
+        {
+          "hostname": "*.example.net"
+        },
+        {
+          "service": "http_status:404"
+        }
+      ]
+    }
+  },
+  "/": "ok"
 }

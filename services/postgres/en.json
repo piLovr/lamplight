@@ -3,7 +3,11 @@
   "user": "User",
   "password": "Password",
   "database": "Database to sign in to",
-  "help": "1. A user that may only read is enough: CREATE USER lamplight PASSWORD '\u2026'; GRANT pg_monitor TO lamplight;\n2. Publish the port, or put this container and Lamplight on the network lamplight-apps and enter the container's name.",
+  "help": "1. A user that may only read is enough: CREATE USER lamplight PASSWORD '…'; GRANT pg_monitor TO lamplight;\n2. Publish the port, or put this container and Lamplight on the network lamplight-apps and enter the container's name.",
   "databases": "Databases",
-  "connections": "{count} connections"
+  "connections": "{count} connections",
+  "tables": "Tables",
+  "rows": "rows",
+  "millionRows": "M rows",
+  "inDatabases": "in {count} databases, {size}"
 }

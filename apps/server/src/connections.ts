@@ -6,14 +6,14 @@ import { join } from 'node:path';
 import { connect as connectPlain, isIP } from 'node:net';
 import { connect } from 'node:tls';
 import { pathToFileURL } from 'node:url';
-import type { Attention, Home, ServiceList, Widget } from '@lamplight/schema';
-import type { Connector, Context, Data, Request, Socket, Talk } from '../../../packages/schema/src/connector.ts';
+import type { Action, Attention, Block, CalendarEvent, Details, Home, ServiceList, Widget } from '@lamplight/schema';
+import type { Connector, Context, Data, Part, Request, Socket, Talk } from '../../../packages/schema/src/connector.ts';
 import { logoUrl } from './catalog.ts';
 import { events } from './ics.ts';
 import type { Service } from './catalog.ts';
 import type { Store } from './store.ts';
 
-export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string; redirect?: 'follow' }) => Promise<Response>;
+export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string; redirect?: 'follow' | 'manual' }) => Promise<Response>;
 
 /**
  * Some services, SABnzbd among them, turn down host names they do not know but
@@ -95,8 +95,27 @@ const open: Open = (host, port) =>
     }));
   });
 
+/** How long a public page takes. Only the name is used, and nothing is sent along. */
+async function reach(host: string, request: Fetch): Promise<number | undefined> {
+  if (!/^(?=.{4,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i.test(host)) return;
+  const start = performance.now();
+  try {
+    const res = await request(`https://${host}/`, { method: 'GET', headers: {}, redirect: 'manual' });
+    void res.body?.cancel();
+    return res.status < 500 ? Math.max(1, Math.round(performance.now() - start)) : undefined;
+  } catch {
+    return;
+  }
+}
+
+interface Extras {
+  kept?: Record<string, unknown>;
+  /** Titles of the containers that use this service's network. */
+  behind?: string[];
+}
+
 export function context(
-  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(), talk: Dial = dial, socket: Open = open,
+  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(), talk: Dial = dial, socket: Open = open, { kept = {}, behind = [] }: Extras = {},
 ): Context {
   const ask = async (path: string, options: Request = {}) => {
     const json = options.body !== undefined && typeof options.body !== 'string';
@@ -119,7 +138,21 @@ export function context(
   };
   const text = async (path: string, options?: Request) => (await ask(path, options)).text();
   return {
-    fields, memory, now, text, talk, socket,
+    fields, memory, kept, behind, now, text, talk, socket,
+    reach: (host) => reach(host, request),
+    signIn: async (path, form) => {
+      let res: Response;
+      try {
+        res = await request(fields.url!.replace(/\/+$/, '') + path, {
+          method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(form).toString(), redirect: 'manual',
+        });
+      } catch {
+        throw new Problem('no answer');
+      }
+      void res.body?.cancel();
+      if (res.status >= 400) throw new Problem(`answered ${res.status}`);
+      return res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    },
     events: (ics, color) => events(ics, now, color),
     bytes: async (path, options) => {
       const res = await ask(path, options);
@@ -184,6 +217,7 @@ interface Cache {
   error?: string;
   busy?: Promise<void>;
   memory: Record<string, unknown>;
+  kept: Record<string, unknown>;
 }
 
 /** The browser asks Lamplight for a cover, never the service. */
@@ -191,11 +225,39 @@ interface Cache {
 const APP_ICON = 'app-icon';
 const MAX_ICON = 500_000;
 
-const withPictures = (id: string, view: Data['views'][number]): Data['views'][number] =>
-  view.body.type !== 'covers' ? view : {
-    ...view,
-    body: { ...view.body, items: view.body.items.map((i) => (i.image ? { ...i, image: `/api/image/${id}/${encodeURIComponent(i.image)}` } : i)) },
-  };
+const pictured = <T extends { image?: string }>(id: string, x: T): T => (x.image ? { ...x, image: `/api/image/${id}/${encodeURIComponent(x.image)}` } : x);
+
+function withPictures<B extends Block>(id: string, body: B): B {
+  if (body.type === 'covers') return { ...body, items: body.items.map((i) => pictured(id, i)) };
+  if (body.type === 'options') return { ...body, options: body.options.map((o) => ({ ...o, body: withPictures(id, o.body) })) };
+  if (body.type === 'list') return { ...body, rows: body.rows.map((r) => ({
+      ...r, ...(r.details ? { details: pictured(id, r.details) } : {}), ...(r.container ? { container: page(r.container) } : {}),
+    })) };
+  return body;
+}
+
+/** Everything a view is made of, with the blocks inside of switches. */
+const blocks = (data?: Data): Block[] => (data?.views ?? []).flatMap(({ body }) => (body.type === 'options' ? body.options.map((o) => o.body) : [body]));
+const detailsOf = (data?: Data): Details[] => [
+  ...(data?.alerts ?? []).flatMap((a) => a.details ?? []),
+  ...blocks(data).flatMap((b) => (b.type === 'list' ? b.rows.flatMap((r) => r.details ?? []) : [])),
+];
+const offers = (data?: Data): Action[] => [
+  ...(data?.alerts ?? []).flatMap((a) => a.actions ?? []),
+  ...detailsOf(data).flatMap((d) => d.actions ?? []),
+  ...blocks(data).flatMap((b) => [
+    ...('action' in b && b.action ? [b.action] : []),
+    ...(b.type === 'list' ? b.rows.flatMap((r) => r.action ?? []) : []),
+  ]),
+];
+
+/** What every service has in its calendar, as one. */
+function calendar(sources: { name: string; color?: string; events: CalendarEvent[] }[]): Widget | undefined {
+  if (sources.length < 2) return;
+  const events = sources.flatMap((s) => s.events.map((e) => ({ ...e, color: e.color ?? s.color, source: s.name })));
+  const view = (mode: 'week' | 'month' | 'agenda') => ({ id: mode, label: { t: `view.${mode}` }, body: { type: 'calendar' as const, mode, events } });
+  return { id: 'calendar', title: { t: 'widget.calendar' }, color: '#8ac1ff', active: false, size: 'l', sizes: ['s', 'w', 'l', 'x'], views: [view('week'), view('month'), view('agenda')] };
+}
 
 export class Connections {
   #store: Store;
@@ -203,6 +265,9 @@ export class Connections {
   #key: Buffer;
   #fetch: Fetch;
   #cache = new Map<string, Cache>();
+
+  /** Names the containers behind the network of the one that publishes a port. */
+  behind: (url?: string) => string[] = () => [];
 
   constructor(store: Store, connectors: Connectors, key: Buffer, request: Fetch = realFetch) {
     this.#store = store;
@@ -261,7 +326,15 @@ export class Connections {
     return { id: saved.id, error: this.#cache.get(saved.id)?.error };
   }
 
+  /** Asks the services that cannot be asked later what happened in between. */
+  background(now = Date.now()): void {
+    for (const saved of this.#saved()) {
+      if (this.#connectors.get(saved.service)?.connector.always && now - this.#entry(saved.id).at > 55_000) void this.#poll(saved, now);
+    }
+  }
+
   remove(id: string): void {
+    this.#store.set(`kept.${id}`, undefined);
     this.#store.set('connections', this.#saved().filter((c) => c.id !== id));
     this.#cache.delete(id);
   }
@@ -282,12 +355,13 @@ export class Connections {
 
   #context(saved: Saved, now: number): Context {
     const cache = this.#entry(saved.id);
-    return context(saved.service, this.#open(saved.sealed), cache.memory, this.#fetch, now);
+    const fields = this.#open(saved.sealed);
+    return context(saved.service, fields, cache.memory, this.#fetch, now, undefined, undefined, { kept: cache.kept, behind: this.behind(fields.url) });
   }
 
   #entry(id: string): Cache {
     let cache = this.#cache.get(id);
-    if (!cache) this.#cache.set(id, (cache = { at: 0, memory: {} }));
+    if (!cache) this.#cache.set(id, (cache = { at: 0, memory: {}, kept: this.#store.get<Record<string, unknown>>(`kept.${id}`) ?? {} }));
     return cache;
   }
 
@@ -296,9 +370,11 @@ export class Connections {
     const connector = this.#connectors.get(saved.service)?.connector;
     if (!connector) return Promise.resolve();
     cache.busy ??= (async () => {
+      const before = JSON.stringify(cache.kept);
       try {
         cache.data = await connector.poll(this.#context(saved, now));
         cache.error = undefined;
+        if (JSON.stringify(cache.kept) !== before) this.#store.set(`kept.${saved.id}`, cache.kept);
       } catch (error) {
         cache.error = reason(error);
       } finally {
@@ -313,10 +389,12 @@ export class Connections {
    * Widgets from the last answers. Services are only asked while someone is
    * looking: a call starts the next round for whatever is older than `age`.
    */
-  state(now: number, age = REFRESH.usual): { widgets: Widget[]; attention: Attention[]; containerPage?: string } {
+  state(now: number, age = REFRESH.usual): { widgets: Widget[]; attention: Attention[]; containerPage?: string; sites?: { name: string; port: number }[] } {
     const widgets: Widget[] = [];
     const attention: Attention[] = [];
     let containerPage: string | undefined;
+    const sites: { name: string; port: number }[] = [];
+    const calendars: Parameters<typeof calendar>[0] = [];
     for (const saved of this.#saved()) {
       const entry = this.#connectors.get(saved.service);
       if (!entry) continue;
@@ -324,13 +402,19 @@ export class Connections {
       const every = saved.refresh ?? age;
       if (now - cache.at > every - Math.min(100, every / 10)) void this.#poll(saved, now);
       const { connector, service } = entry;
+      const same = connector.together ? this.#saved().filter((c) => c.service === saved.service) : [];
+      if (same.length > 1 && same[0]!.id !== saved.id) continue;
       // An address that is itself the secret, such as a calendar link, stays here.
       const secret = connector.fields.some((f) => f.id === 'url' && f.secret);
       const base = {
         id: saved.id, service: saved.service, open: secret ? undefined : page(this.#open(saved.sealed).url), title: saved.name, color: service.color, logo: logoUrl(service), size: connector.size, sizes: connector.sizes,
       };
       // Old numbers would look current, so a failure replaces them.
-      if (cache.error || !cache.data) {
+      const joined = same.length > 1 && connector.together!(
+        same.map((c): Part => ({ name: c.name, url: secret ? undefined : page(this.#open(c.sealed).url), data: this.#entry(c.id).error ? undefined : this.#entry(c.id).data })),
+        (key, params = {}) => ({ ...params, t: `svc.${saved.service}.${key}` }),
+      );
+      if (!joined && (cache.error || !cache.data)) {
         const row = { title: cache.error ? { t: 'service.failed' } : { t: 'service.loading' }, ...(cache.error ? { detail: cache.error } : {}) };
         widgets.push({
           ...base, active: false, ...(cache.error ? { level: 'warning' as const } : {}),
@@ -338,15 +422,20 @@ export class Connections {
         });
         continue;
       }
-      const { alerts = [], active, views, waiting } = cache.data;
+      const data = joined || cache.data!;
+      const { alerts = [], active, views, waiting } = data;
+      sites.push(...(data.sites ?? []));
+      const events = data.events ?? blocks(data).find((b) => b.type === 'calendar')?.events;
+      if (events?.length) calendars.push({ name: saved.name, color: service.color, events });
       const level = (['error', 'warning', 'info'] as const).find((l) => alerts.some((a) => a.level === l));
-      const manager = cache.data.containerPage && page(this.#open(saved.sealed).url);
-      if (manager) containerPage ??= manager + cache.data.containerPage;
-      const logo = cache.data.icon && connector.image ? `/api/image/${saved.id}/${APP_ICON}` : base.logo;
-      widgets.push({ ...base, logo, active, views: views.map((v) => withPictures(saved.id, v)), ...(level ? { level } : {}), ...(waiting ? { waiting } : {}) });
-      attention.push(...alerts.map((a) => ({ ...a, id: `${saved.id}~${a.id}`, actions: a.actions ?? [] })));
+      const manager = data.containerPage && page(this.#open(saved.sealed).url);
+      if (manager) containerPage ??= manager + data.containerPage;
+      const logo = data.icon && connector.image ? `/api/image/${saved.id}/${APP_ICON}` : base.logo;
+      widgets.push({ ...base, logo, ...(joined ? { title: service.name } : {}), active, views: views.map((v) => ({ ...v, body: withPictures(saved.id, v.body) })), ...(level ? { level } : {}), ...(waiting ? { waiting } : {}) });
+      attention.push(...alerts.map((a) => ({ ...a, id: `${saved.id}~${a.id}`, actions: a.actions ?? [], ...(a.details ? { details: pictured(saved.id, a.details) } : {}) })));
     }
-    return { widgets, attention, containerPage };
+    const all = calendar(calendars);
+    return { widgets: all ? [all, ...widgets] : widgets, attention, containerPage, sites: sites.length ? sites : undefined };
   }
 
   /** A cover of the last answer, fetched with the connection's own key. */
@@ -355,7 +444,7 @@ export class Connections {
     const connector = saved && this.#connectors.get(saved.service)?.connector;
     const data = this.#cache.get(id)?.data;
     const logo = ref === APP_ICON ? data?.icon : undefined;
-    const cover = data?.views.some(({ body }) => body.type === 'covers' && body.items.some((i) => i.image === ref));
+    const cover = blocks(data).some((b) => b.type === 'covers' && b.items.some((i) => i.image === ref)) || detailsOf(data).some((d) => d.image === ref);
     if (!saved || !connector?.image || !(logo ?? cover)) return;
     const picture = await connector.image(this.#context(saved, Date.now()), logo ?? ref).catch(() => undefined);
     if (!picture) return;
@@ -398,21 +487,25 @@ export class Connections {
     return 'ok';
   }
 
+  /** A connected service that can install newer images, such as Watchtower. */
+  installer(): { id: string; action: string } | undefined {
+    for (const { id, service } of this.#saved()) {
+      const action = this.#connectors.get(service)?.connector.installs;
+      if (action && offers(this.#cache.get(id)?.data).some((a) => a.id === action)) return { id, action };
+    }
+    return;
+  }
+
   /** `target` is a connection, or one of its alerts. Returns false if it is neither. */
   async run(target: string, action: string): Promise<'ok' | 'unknown' | 'failed'> {
-    const saved = this.#saved().find((c) => c.id === target.split('~')[0]);
+    const first = this.#saved().find((c) => c.id === target.split('~')[0]);
+    // A widget that stands for several connections hands the action to the one that offered it.
+    const saved = first && this.#connectors.get(first.service)?.connector.together
+      ? (this.#saved().find((c) => c.service === first.service && offers(this.#cache.get(c.id)?.data).some((a) => a.id === action)) ?? first) : first;
     const connector = saved && this.#connectors.get(saved.service)?.connector;
     if (!saved || !connector?.act) return 'unknown';
     // Only what the service itself offered may be run.
-    const data = this.#cache.get(saved.id)?.data;
-    const offered = [
-      ...(data?.alerts ?? []).flatMap((a) => a.actions ?? []),
-      ...(data?.views ?? []).flatMap(({ body }) => [
-        ...('action' in body && body.action ? [body.action] : []),
-        ...(body.type === 'list' ? body.rows.flatMap((r) => r.action ?? []) : []),
-      ]),
-    ];
-    if (!offered.some((a) => a.id === action)) return 'unknown';
+    if (!offers(this.#cache.get(saved.id)?.data).some((a) => a.id === action && !a.href)) return 'unknown';
     try {
       await connector.act(this.#context(saved, Date.now()), action);
     } catch {

@@ -3,7 +3,9 @@
   "user": "Benutzer",
   "password": "Passwort",
   "help": "Das sind Benutzer und Passwort der CouchDB hinter LiveSync (COUCHDB_USER und COUCHDB_PASSWORD). Gelesen werden nur Größen und Anzahlen, nie deine Notizen.",
-  "vaults": "Datenbanken",
-  "count": "in {count} Datenbanken",
-  "documents": "{count} Dokumente"
+  "vaults": "Abgleich",
+  "documents": "{count} Dokumente",
+  "lastSync": "zuletzt synchronisiert",
+  "notes": "Notizen",
+  "database": "Datenbank"
 }

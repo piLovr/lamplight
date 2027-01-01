@@ -27,11 +27,15 @@ type Container struct {
 	Labels    map[string]string `json:"labels"`
 	Ports     []int             `json:"ports"`
 	// TCP says which published port leads to which port inside.
-	TCP  []Mapping `json:"tcp"`
-	CPU  float64   `json:"cpu"`
-	RAM  uint64    `json:"ram"`
-	Disk float64   `json:"disk"`
-	Net  float64   `json:"net"`
+	TCP []Mapping `json:"tcp"`
+	// The container whose network it shares.
+	Via string `json:"via,omitempty"`
+	// Whether a newer image waits; nil until someone asked.
+	Update *bool   `json:"update,omitempty"`
+	CPU    float64 `json:"cpu"`
+	RAM    uint64  `json:"ram"`
+	Disk   float64 `json:"disk"`
+	Net    float64 `json:"net"`
 }
 
 // Mapping is one published TCP port.
@@ -45,6 +49,8 @@ type Report struct {
 	CPUs       int         `json:"cpus"`
 	Memory     uint64      `json:"memory"`
 	Containers []Container `json:"containers"`
+	Checked    int64       `json:"checked,omitempty"` // Unix milliseconds
+	OS         string      `json:"-"`
 }
 
 type listed struct {
@@ -53,6 +59,10 @@ type listed struct {
 	Image  string
 	State  string
 	Status string
+
+	ImageID    string
+	HostConfig struct{ NetworkMode string }
+
 	Labels map[string]string
 	Ports  []struct {
 		PrivatePort, PublicPort int
@@ -93,6 +103,10 @@ type Client struct {
 	mu   sync.Mutex
 	last map[string]sample
 	ids  []string
+	// Newer images by the name a container was made from, and when that was looked up.
+	newer    map[string]bool
+	checked  int64
+	checking bool
 }
 
 // New returns a client for the socket at path.
@@ -130,8 +144,9 @@ func (c *Client) do(ctx context.Context, method, path string, into any) error {
 // Report lists all containers with their load since the previous call.
 func (c *Client) Report(ctx context.Context) (Report, error) {
 	var info struct {
-		NCPU     int
-		MemTotal uint64
+		NCPU            int
+		MemTotal        uint64
+		OperatingSystem string
 	}
 	if err := c.do(ctx, "GET", "/info", &info); err != nil {
 		return Report{}, err
@@ -141,7 +156,7 @@ func (c *Client) Report(ctx context.Context) (Report, error) {
 		return Report{}, err
 	}
 
-	out := Report{CPUs: info.NCPU, Memory: info.MemTotal, Containers: make([]Container, len(all))}
+	out := Report{CPUs: info.NCPU, Memory: info.MemTotal, OS: info.OperatingSystem, Containers: make([]Container, len(all))}
 	var wait sync.WaitGroup
 	slots := make(chan struct{}, 8)
 	ids := make([]string, len(all))
@@ -168,6 +183,12 @@ func (c *Client) Report(ctx context.Context) (Report, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.ids = ids
+	out.Checked = c.checked
+	for i := range out.Containers {
+		if newer, ok := c.newer[out.Containers[i].Image]; ok {
+			out.Containers[i].Update = &newer
+		}
+	}
 	for id := range c.last {
 		if !slices.Contains(ids, id) {
 			delete(c.last, id)
@@ -181,6 +202,9 @@ func describe(l listed) Container {
 		ID: l.ID, Image: l.Image, State: l.State, Unhealthy: strings.Contains(l.Status, "(unhealthy)"),
 		Project: l.Labels["com.docker.compose.project"], Service: l.Labels["com.docker.compose.service"],
 		Labels: map[string]string{}, Ports: []int{}, TCP: []Mapping{},
+	}
+	if id, ok := strings.CutPrefix(l.HostConfig.NetworkMode, "container:"); ok {
+		box.Via = id
 	}
 	if len(l.Names) > 0 {
 		box.Name = strings.TrimPrefix(l.Names[0], "/")
@@ -236,8 +260,49 @@ func (c *Client) load(box *Container, s stats, now time.Time, cpus int) {
 	box.Net = rate(prev.net, cur.net)
 }
 
-// Run starts, stops or restarts a container from the last report.
+// Updates is the command that looks for newer images.
+const Updates = "updates"
+
+// look compares every image with what its registry offers now. Docker itself
+// asks, and only for the fingerprint: nothing is downloaded or changed.
+func (c *Client) look(ctx context.Context) error {
+	c.mu.Lock()
+	busy := c.checking
+	c.checking = true
+	c.mu.Unlock()
+	if busy {
+		return nil
+	}
+	defer func() { c.mu.Lock(); c.checking = false; c.mu.Unlock() }()
+	var all []listed
+	if err := c.do(ctx, "GET", "/containers/json?all=1", &all); err != nil {
+		return err
+	}
+	newer := map[string]bool{}
+	for _, l := range all {
+		// An image without a name or pinned to a fingerprint has no newer one.
+		if _, seen := newer[l.Image]; seen || l.Image == "" || strings.Contains(l.Image, "sha256:") {
+			continue
+		}
+		var have struct{ RepoDigests []string }
+		var offered struct{ Descriptor struct{ Digest string } }
+		if c.do(ctx, "GET", "/images/"+l.ImageID+"/json", &have) != nil || len(have.RepoDigests) == 0 ||
+			c.do(ctx, "GET", "/distribution/"+l.Image+"/json", &offered) != nil || offered.Descriptor.Digest == "" {
+			continue
+		}
+		newer[l.Image] = !slices.ContainsFunc(have.RepoDigests, func(d string) bool { return strings.HasSuffix(d, "@"+offered.Descriptor.Digest) })
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.newer, c.checked = newer, time.Now().UnixMilli()
+	return nil
+}
+
+// Run starts, stops or restarts a container from the last report, or looks for newer images.
 func (c *Client) Run(ctx context.Context, action, id string) error {
+	if action == Updates {
+		return c.look(ctx)
+	}
 	if action != "start" && action != "stop" && action != "restart" {
 		return fmt.Errorf("unknown action %q", action)
 	}

@@ -12,5 +12,7 @@
   "connected": "verbunden",
   "away": "weg",
   "problem": "Syncthing hat ein Problem",
-  "problemText": "Ordner {name} meldet einen Fehler"
+  "problemText": "Ordner {name} meldet einen Fehler",
+  "lastChange": "letzte Änderung, {count} von {total} aktuell",
+  "rescan": "Neu prüfen"
 }

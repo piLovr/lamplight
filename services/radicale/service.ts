@@ -3,9 +3,9 @@ import type { Connector, Context } from '../../packages/schema/src/connector.ts'
 import type { CalendarEvent } from '../../packages/schema/src/index.ts';
 
 const COLORS = ['#ffa098', '#8ac1ff', '#8fe0b0', '#ffd3a3', '#c3afff'];
-const QUERY = '<?xml version="1.0"?><propfind xmlns="DAV:"><prop><resourcetype/><displayname/></prop></propfind>';
+const QUERY = '<?xml version="1.0"?><propfind xmlns="DAV:"><prop><resourcetype/><displayname/><getlastmodified/></prop></propfind>';
 
-interface Collection { name: string; kind: 'calendar' | 'contacts'; color: string; count: number }
+interface Collection { name: string; kind: 'calendar' | 'contacts'; color: string; count: number; changed: number }
 interface Read { at: number; collections: Collection[]; events: CalendarEvent[] }
 
 const plain = (text: string) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&');
@@ -23,15 +23,16 @@ async function read({ text, fields, events, now }: Context): Promise<Read> {
     if (!href || !kind || !href.startsWith('/')) return [];
     const path = prefix && href.startsWith(`${prefix}/`) ? href.slice(prefix.length) : href;
     const name = plain(/<(?:\w+:)?displayname>([^<]*)</.exec(entry)?.[1] ?? '') || decodeURIComponent(path.split('/').filter(Boolean).at(-1) ?? '');
-    return [{ path, name, kind } as const];
+    const changed = Date.parse(/<(?:\w+:)?getlastmodified>([^<]+)</.exec(entry)?.[1] ?? '') || 0;
+    return [{ path, name, kind, changed } as const];
   }).slice(0, 12);
   const all: CalendarEvent[] = [];
   const collections: Collection[] = [];
-  for (const [i, { path, name, kind }] of found.entries()) {
+  for (const [i, { path, name, kind, changed }] of found.entries()) {
     const content = (await text(path, { headers: { Authorization } })).slice(0, 5_000_000);
     const color = COLORS[i % COLORS.length]!;
     if (kind === 'calendar') all.push(...events(content, color));
-    collections.push({ name, kind, color, count: content.match(kind === 'calendar' ? /^BEGIN:V(EVENT|TODO)/gm : /^BEGIN:VCARD/gm)?.length ?? 0 });
+    collections.push({ name, kind, color, changed, count: content.match(kind === 'calendar' ? /^BEGIN:V(EVENT|TODO)/gm : /^BEGIN:VCARD/gm)?.length ?? 0 });
   }
   return { at: now, collections, events: all.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 300) };
 }
@@ -46,6 +47,7 @@ export const connector: Connector = {
     if (!cache || now - cache.at > 300_000) memory.dav = cache = await read(context);
     const { collections, events } = cache;
     const calendars = collections.filter((c) => c.kind === 'calendar');
+    const last = Math.max(0, ...collections.map((c) => c.changed));
     const view = (mode: 'agenda' | 'week' | 'month') => ({ id: mode, label: t(mode), body: { type: 'calendar' as const, mode, events } });
     return {
       active: false,
@@ -53,9 +55,9 @@ export const connector: Connector = {
         id: 'collections', label: t('collections'),
         body: {
           type: 'list',
-          number: String(collections.filter((c) => c.kind === 'contacts').reduce((n, c) => n + c.count, 0)),
-          sub: t('contactsIn', { count: calendars.length }),
-          rows: collections.map((c) => ({ title: c.name, value: t(c.kind === 'calendar' ? 'entries' : 'contacts', { count: c.count }), dot: c.color })),
+          number: last ? { at: last, clock: true } : calendars.length,
+          sub: t(last ? 'lastChange' : 'calendars', { count: calendars.length }),
+          rows: [{ title: t('contactsTitle'), value: collections.filter((c) => c.kind === 'contacts').reduce((n, c) => n + c.count, 0) }, ...collections.map((c) => ({ title: c.name, value: t(c.kind === 'calendar' ? 'entries' : 'contacts', { count: c.count }), dot: c.color }))],
         },
       }],
     };

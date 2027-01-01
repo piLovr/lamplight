@@ -68,3 +68,17 @@ test('a page address carries no password and no question', () => {
   assert.equal(page('http://me:pw@nas:8096/web/?key=1'), 'http://nas:8096/web');
   assert.equal(page('javascript:alert(1)'), undefined);
 });
+
+test('several calendars become one widget, each with its name', async () => {
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10).replaceAll('-', '');
+  const request: Fetch = async (url) => new Response(
+    `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;VALUE=DATE:${day}\r\nSUMMARY:${url.includes('one') ? 'Dentist' : 'Lecture'}\r\nEND:VEVENT\r\nEND:VCALENDAR`);
+  const connections = new Connections(new Store(':memory:'), connectors, secretKey(), request);
+  await connections.add('calendar', 'Private', { url: 'https://one.example.net/a.ics' });
+  assert.equal(connections.state(Date.now()).widgets.some((w) => w.id === 'calendar'), false);
+  await connections.add('calendar', 'Work', { url: 'https://two.example.net/b.ics' });
+  const merged = connections.state(Date.now()).widgets.find((w) => w.id === 'calendar')!;
+  const body = merged.views[0]!.body;
+  assert.ok(body.type === 'calendar');
+  assert.deepEqual(body.events.map((e) => [e.title, e.source]).sort(), [['Dentist', 'Private'], ['Lecture', 'Work']]);
+});

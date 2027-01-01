@@ -5,12 +5,16 @@
       "DeviceName": "TV",
       "PlayState": {
         "PositionTicks": 6000000000,
-        "PlayMethod": "DirectPlay"
+        "PlayMethod": "Transcode"
       },
       "NowPlayingItem": {
         "Name": "The Harbour",
         "SeriesName": "Northern Light",
         "RunTimeTicks": 12000000000
+      },
+      "TranscodingInfo": {
+        "Bitrate": 8000000,
+        "Height": 1080
       }
     },
     {
@@ -36,7 +40,8 @@
         "DateCreated": "2026-12-30T08:00:00Z",
         "UserData": {
           "LastPlayedDate": "2026-12-30T09:00:00Z"
-        }
+        },
+        "RunTimeTicks": 36000000000
       }
     ]
   }

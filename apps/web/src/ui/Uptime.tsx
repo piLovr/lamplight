@@ -5,6 +5,8 @@ import { api } from '../api.ts';
 import { places } from '../found.ts';
 import { t, locale } from '../i18n.ts';
 import { usePoll } from '../usePoll.ts';
+import { Area } from './Area.tsx';
+import { Choices } from './Choices.tsx';
 
 const VIEWS = ['blocks', 'response', 'timeline', 'calendar', 'tiles'] as const;
 type View = (typeof VIEWS)[number];
@@ -16,18 +18,15 @@ const level = (up: number | null) => (up === null ? 'none' : up === 1 ? 'ok' : u
 const when = (at: number) => new Date(at * 1000).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const duration = (seconds: number) => (seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`);
 
+const tick = (at: number, range: string) =>
+  new Date(at * 1000).toLocaleString(locale(), range === '24h' ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
+
 /** Response time as a line, bad stretches as upright marks. */
 function Curve({ buckets }: { buckets: MonitorState['buckets'] }) {
-  const peak = Math.max(1, ...buckets.map((b) => b.ms ?? 0));
-  const n = buckets.length;
   return (
-    <svg className="curve" viewBox={`0 0 ${n} 30`} preserveAspectRatio="none" aria-hidden="true">
-      <polyline
-        fill="none" stroke="var(--ice)" strokeWidth="1.3" vectorEffect="non-scaling-stroke"
-        points={buckets.flatMap((b, i) => (b.ms === null ? [] : `${i + 0.5},${28 - (b.ms / peak) * 25}`)).join(' ')}
-      />
-      {buckets.map((b, i) => (b.up !== null && b.up < 1 ? <rect key={i} x={i + 0.2} width="0.6" height="30" data-level={level(b.up)} /> : null))}
-    </svg>
+    <Area values={buckets.map((b) => b.ms)}>
+      {buckets.map((b, i) => (b.up !== null && b.up < 1 ? <rect key={i} x={i + 0.1} width="0.8" height="60" data-level={level(b.up)} /> : null))}
+    </Area>
   );
 }
 
@@ -35,7 +34,7 @@ function Picture({ m, view }: { m: MonitorState; view: View }) {
   if (view === 'response') return <Curve buckets={m.buckets} />;
   return (
     <span className={view === 'timeline' ? 'line' : 'blocks'} aria-hidden="true">
-      {m.buckets.map((b, i) => <i key={i} data-level={level(b.up)} />)}
+      {m.buckets.map((b, i) => <i key={i} data-level={level(b.up)} title={b.up === null ? t('storage.noData') : `${(b.up * 100).toFixed(1)}%`} />)}
     </span>
   );
 }
@@ -94,16 +93,14 @@ export function Uptime({ containers: local, machines }: { containers: Tasks['con
 
   return (
     <>
-      <div>
-        <h1 className="h1">{!data.monitors.length ? t('uptime.nothing') : down ? t('uptime.headlineDown', { down, total: data.monitors.length }) : t('uptime.allUp', { total: data.monitors.length })}</h1>
-        {data.monitors.length > 0 && <p className="mu lead">{t('uptime.summary', { percent: share(average) })}</p>}
-      </div>
-      <div className="toolbar">
-        <div className="chips" role="group" aria-label={t('uptime.view')}>
-          {VIEWS.map((v) => <button key={v} className="chip" data-on={view === v ? '1' : '0'} aria-pressed={view === v} onClick={() => setView(v)}>{t(`uptime.${v}`)}</button>)}
+      <div className="page-head">
+        <div>
+          <h1 className="h1">{!data.monitors.length ? t('uptime.nothing') : down ? t('uptime.headlineDown', { down, total: data.monitors.length }) : t('uptime.allUp', { total: data.monitors.length })}</h1>
+          {data.monitors.length > 0 && <p className="mu lead">{t('uptime.summary', { percent: share(average) })}</p>}
         </div>
-        <div className="chips" role="group" aria-label={t('uptime.range')}>
-          {RANGES.map((r) => <button key={r} className="chip" data-on={range === r ? '1' : '0'} aria-pressed={range === r} onClick={() => setRange(r)}>{t(`range.${r}`)}</button>)}
+        <div className="choices-row">
+          <Choices label={t('uptime.view')} list={VIEWS} chosen={view} text={(v) => t(`uptime.${v}`)} onPick={setView} />
+          <Choices label={t('uptime.range')} list={RANGES} chosen={range} text={(r) => t(`range.${r}`)} onPick={setRange} />
         </div>
       </div>
       <div className="split">
@@ -137,7 +134,7 @@ export function Uptime({ containers: local, machines }: { containers: Tasks['con
                   )}
                 </div>
                 {(view === 'blocks' || view === 'response' || view === 'timeline') && (
-                  <div className="row-line mu sm axis"><span>{t(`uptime.ago.${range}`)}</span><span>{t('chart.now')}</span></div>
+                  <div className="row-line mu sm axis"><span>{t(`uptime.ago.${range}`)}</span>{[0.25, 0.5, 0.75].map((f) => <span key={f} data-late="1">{tick(data.from + f * (data.to - data.from), range)}</span>)}<span>{t('chart.now')}</span></div>
                 )}
               </section>
             );

@@ -6,6 +6,8 @@ export function behind(widget: Widget, containers: Container[]): Container | und
   if (!widget.service) return;
   const port = Number(URL.parse(widget.open ?? '')?.port);
   const same = containers.filter((c) => c.known === widget.service);
+  // An app of one's own is known by its port alone.
+  if (!same.length) return port ? containers.find((c) => !c.known && c.ports.includes(port)) : undefined;
   return same.find((c) => c.ports.includes(port)) ?? same[0];
 }
 

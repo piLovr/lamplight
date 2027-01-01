@@ -30,6 +30,11 @@ type System struct {
 	Net    float64 `json:"net"` // bytes per second
 	Uptime uint64  `json:"uptime"`
 	Disks  []Disk  `json:"disks"`
+	// Degrees Celsius; missing where there is no sensor.
+	Temperature float64            `json:"temperature,omitempty"`
+	SSDs        map[string]float64 `json:"ssds,omitempty"`
+	GPU         *float64           `json:"gpu,omitempty"` // percent
+	OS          string             `json:"os,omitempty"`
 }
 
 // Reader keeps the counters, which only mean something next to the previous ones.
@@ -37,6 +42,13 @@ type Reader struct {
 	Proc   string // usually /proc
 	NetDev string // usually /proc/net/dev
 	Disks  []string
+	Sys    string // usually /sys
+	// GPU also asks for the load of the graphics card, which only a PC has a use for.
+	GPU bool
+	OS  string
+
+	gpuAt time.Time
+	gpu   *float64
 
 	mu          sync.Mutex
 	at          time.Time
@@ -134,6 +146,21 @@ func (r *Reader) Read() System {
 		}
 	}
 	r.at, r.busy, r.total, r.net = now, busy, total, net
+	out.OS = r.OS
+	if r.Sys != "" {
+		out.Temperature, out.SSDs = temperatures(r.Sys)
+	}
+	if r.GPU && now.Sub(r.gpuAt) > 5*time.Second {
+		r.gpuAt, r.gpu = now, nil
+		load, ok := nvidiaLoad(r.Sys)
+		if other, found := gpuLoad(r.Sys); found {
+			load, ok = max(load, other), true
+		}
+		if ok {
+			r.gpu = &load
+		}
+	}
+	out.GPU = r.gpu
 	for _, path := range r.Disks {
 		var st syscall.Statfs_t
 		if syscall.Statfs(path, &st) == nil {

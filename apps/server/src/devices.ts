@@ -1,9 +1,7 @@
 // One widget per thing and machine, for a person to add: load, disks, programs, containers.
-import type { Row, Tasks, Text, VolumeInfo, Widget } from '@lamplight/schema';
+import type { Row, SystemInfo, Tasks, Text, Widget } from '@lamplight/schema';
+import { cpuGauge, gigabytes, networkGauge, ramGauge, running, t, temperatureGauge } from './gauges.ts';
 import { topRows } from './host.ts';
-
-const t = (key: string, params: Record<string, string | number> = {}): Text => ({ t: key, ...params });
-const gigabytes = (n: number) => (n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : `${(n / 1e9).toFixed(n < 1e10 ? 1 : 0)} GB`);
 
 export interface Device {
   /** "host", or "machine.<id>". */
@@ -11,6 +9,7 @@ export interface Device {
   name: Text | string;
   /** Missing while the machine is off. */
   load?: { cpu: number; ram: number; memory: number; net: number };
+  system?: SystemInfo;
   disks?: { name: string; used: number; total: number }[];
   tasks?: Tasks;
   /** The host has its containers in a widget of its own already. */
@@ -25,7 +24,7 @@ export function containersView(tasks: Tasks) {
     return { title: c.title, dot: c.unhealthy ? '#ff7360' : '#aaa79d', action: { id: `${action}:${c.id}`, label: t(`action.${action}`) } };
   });
   return {
-    type: 'list' as const, number: `${running} / ${tasks.containers.length}`, sub: t('overview.runningShort'), rows,
+    type: 'list' as const, number: `${running} / ${tasks.containers.length}`, sub: rows.length ? t(rows.length === 1 ? 'host.needsOne' : 'host.needs', { count: rows.length }) : t('host.allRunning'), rows,
     dots: tasks.containers.map((c) => ({
       id: c.key, title: `${c.title}, ${c.cpu.toFixed(1)}% CPU`,
       color: c.unhealthy ? '#ff7360' : c.state === 'running' ? '#8fc6ff' : '#77756d',
@@ -44,11 +43,9 @@ export function deviceWidgets(d: Device): Widget[] {
   const l = d.load;
   return [
     one('load', l ? {
-      type: 'system', bays: [], foot: d.tasks ? t('host.containers', { count: d.tasks.containers.length }) : '',
+      type: 'system', bays: [], foot: running(d.system) ?? (d.tasks ? t('host.containers', { count: d.tasks.containers.length }) : ''),
       gauges: [
-        { label: t('gauge.cpu'), value: String(Math.round(l.cpu)), unit: '%', progress: l.cpu / 100 },
-        { label: t('gauge.ram'), value: (l.ram / 1e9).toFixed(1), unit: `/ ${Math.round(l.memory / 1e9)}`, progress: l.memory ? l.ram / l.memory : 0 },
-        { label: t('gauge.network'), value: String(Math.round((l.net * 8) / 1e6)), unit: 'Mbit/s', progress: (l.net * 8) / 1e9 },
+        cpuGauge(l.cpu), ramGauge(l.ram, l.memory), ...(d.system?.temperature ? [temperatureGauge(d.system.temperature)] : []), networkGauge(l.net),
       ],
     } : nothing()),
     one('disks', d.disks?.length ? {
@@ -58,4 +55,26 @@ export function deviceWidgets(d: Device): Widget[] {
     one('top', d.tasks ? { type: 'list', rows: topRows(d.tasks) } : nothing()),
     ...(d.containers ? [one('containers', d.tasks?.containers.length ? containersView(d.tasks) : nothing())] : []),
   ];
+}
+
+/** Containers for which a newer image waits. `all` offers to install them, where something can. */
+export function updatesWidget(tasks: Tasks, all: boolean): Widget {
+  const ready = tasks.containers.filter((c) => c.update);
+  return {
+    id: 'updates', title: t('widget.updates'), color: '#a9b8ff', active: false, size: 's', sizes: ['s', 'w', 'l'],
+    optional: { device: t('tasks.thisHost'), label: t('widget.updates') },
+    views: [{
+      id: 'ready', label: t('view.ready'),
+      body: {
+        type: 'list', number: tasks.checked ? ready.length : '–', sub: t(!tasks.checked ? 'updates.looking' : ready.length ? 'updates.ready' : 'updates.none'),
+        action: all && ready.length
+          ? { id: 'install', label: t('updates.all'), confirm: true, ask: t('updates.ask', { count: ready.length }) }
+          : { id: 'look', label: t('updates.look') },
+        rows: [
+          ...ready.map((c) => ({ title: c.title, value: t('updates.new'), detail: c.image })),
+          ...(tasks.checked ? [{ title: t('updates.checked'), value: { at: tasks.checked, clock: true }, late: true }] : []),
+        ],
+      },
+    }],
+  };
 }

@@ -3,7 +3,9 @@
   "user": "User",
   "password": "Password",
   "help": "These are the user and password of the CouchDB behind LiveSync (COUCHDB_USER and COUCHDB_PASSWORD). Only sizes and document counts are read, never your notes.",
-  "vaults": "Databases",
-  "count": "in {count} databases",
-  "documents": "{count} documents"
+  "vaults": "Sync",
+  "documents": "{count} documents",
+  "lastSync": "last sync",
+  "notes": "Notes",
+  "database": "Database"
 }

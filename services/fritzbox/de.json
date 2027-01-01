@@ -1,8 +1,5 @@
 {
   "url": "Adresse, zum Beispiel http://fritz.box",
-  "traffic": "Verkehr",
-  "rates": "Mbit/s runter, {up} hoch",
-  "since": "früher",
   "offline": "Kein Internet",
   "offlineText": "Die Fritzbox meldet keine Verbindung",
   "total": "Summe",
@@ -12,11 +9,20 @@
   "hours": "{count} Std.",
   "user": "FRITZ!Box-Benutzer (nur für den Verbrauch je Gerät)",
   "password": "Passwort dieses Benutzers",
-  "devices": "Geräte",
-  "average": "Mbit/s, Mittel der letzten 10 Minuten",
-  "both": "{down} runter, {up} hoch",
   "box": "Die FRITZ!Box selbst",
   "rest": "Alle anderen Geräte",
   "noLogin": "Kein Verbrauch je Gerät",
-  "noLoginText": "Prüf Benutzer, Passwort und die Rechte des Benutzers"
+  "noLoginText": "Prüf Benutzer, Passwort und die Rechte des Benutzers",
+  "speed": "Tempo",
+  "live": "Live",
+  "top": "Top",
+  "down": "Runter",
+  "up": "Hoch",
+  "activeDevices": "Aktive Geräte",
+  "downSplit": "runter, nach Gerät",
+  "upSplit": "hoch, nach Gerät",
+  "spanHours": "{count} Std.",
+  "spanDays": "{count} Tage",
+  "inHours": "runter und hoch, letzte {count} Std.",
+  "inDays": "runter und hoch, letzte {count} Tage"
 }

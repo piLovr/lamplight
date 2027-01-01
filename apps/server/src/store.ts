@@ -26,7 +26,12 @@ export class Store {
     return row ? (JSON.parse(row.value as string) as T) : undefined;
   }
 
+  /** `undefined` removes what was there. */
   set(key: string, value: unknown): void {
+    if (value === undefined) {
+      this.#db.prepare('DELETE FROM kv WHERE key = ?').run(key);
+      return;
+    }
     this.#db
       .prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
       .run(key, JSON.stringify(value));

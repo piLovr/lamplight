@@ -1,4 +1,4 @@
-import type { Container, Machine, ServiceList } from '@lamplight/schema';
+import type { Answering, Container, Machine, ServiceList } from '@lamplight/schema';
 
 /** A service that runs here and only lacks what nothing but a person knows. */
 export interface Found {
@@ -70,3 +70,17 @@ export const places = (local: Container[], machines: Machine[]): Place[] => [
   { name: '', address: HOST, containers: local },
   ...machines.flatMap((m) => (m.tasks ? [{ name: m.name, address: m.address, containers: m.tasks.containers }] : [])),
 ];
+
+/** What answers on a port although no container there publishes it and nothing connected uses it. */
+export function outside(answering: Answering[], local: Container[], machines: Machine[], list: ServiceList): Found[] {
+  return answering.flatMap((a) => {
+    const machine = machines.find((m) => m.id === a.machine);
+    const service = list.available.find((s) => s.id === a.service);
+    const address = a.machine ? machine?.address : HOST;
+    const containers = a.machine ? machine?.tasks?.containers ?? [] : local;
+    if (!service || !address || containers.some((c) => c.known === a.service || c.ports.includes(a.port) || c.tcp?.some((p) => p.public === a.port))) return [];
+    if (list.connected.some((c) => c.service === a.service)) return [];
+    const host = service.fields.some((f) => f.id === 'host');
+    return [{ key: `port:${a.machine}:${a.port}`, service: service.id, name: machine ? `${service.name} (${machine.name})` : service.name, address: host ? `${address}:${a.port}` : `http://${address}:${a.port}` }];
+  });
+}

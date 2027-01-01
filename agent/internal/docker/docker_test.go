@@ -49,3 +49,44 @@ func TestReportAndRun(t *testing.T) {
 		t.Fatal(err, posted)
 	}
 }
+
+func TestLooksForNewerImages(t *testing.T) {
+	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" {
+			t.Errorf("looking must not change anything: %s %s", r.Method, r.URL.Path)
+		}
+		switch r.URL.Path {
+		case "/info":
+			w.Write([]byte(`{"NCPU":4,"MemTotal":1000,"OperatingSystem":"Example OS"}`))
+		case "/containers/json":
+			w.Write([]byte(`[{"Id":"a","Names":["/old"],"Image":"example/old:1","ImageID":"i1","State":"exited"},
+				{"Id":"b","Names":["/new"],"Image":"example/new:1","ImageID":"i2","State":"exited","HostConfig":{"NetworkMode":"container:a"}},
+				{"Id":"c","Names":["/own"],"Image":"own","ImageID":"i3","State":"exited"}]`))
+		case "/images/i1/json", "/images/i2/json":
+			w.Write([]byte(`{"RepoDigests":["example/x@sha256:one"]}`))
+		case "/distribution/example/old:1/json":
+			w.Write([]byte(`{"Descriptor":{"digest":"sha256:two"}}`))
+		case "/distribution/example/new:1/json":
+			w.Write([]byte(`{"Descriptor":{"digest":"sha256:one"}}`))
+		default:
+			w.Write([]byte(`{}`))
+		}
+	}))
+	defer daemon.Close()
+	c := New("unused")
+	c.http, c.base = daemon.Client(), daemon.URL
+	if err := c.Run(context.Background(), Updates, ""); err != nil {
+		t.Fatal(err)
+	}
+	r, err := c.Report(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, fresh, own := r.Containers[0], r.Containers[1], r.Containers[2]
+	if old.Update == nil || !*old.Update || fresh.Update == nil || *fresh.Update || own.Update != nil {
+		t.Fatalf("updates: %v %v %v", old.Update, fresh.Update, own.Update)
+	}
+	if fresh.Via != "a" || r.Checked == 0 || r.OS != "Example OS" {
+		t.Fatalf("unexpected: %+v", r)
+	}
+}

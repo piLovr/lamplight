@@ -1,6 +1,6 @@
 import { createReadStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { demoHome as pretendHome } from './demo-home.ts';
-import type { HomeState, Tasks } from '@lamplight/schema';
+import type { Answering, HomeState, Tasks } from '@lamplight/schema';
 import { join } from 'node:path';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fastifyCookie from '@fastify/cookie';
@@ -12,7 +12,7 @@ import { DEFAULT_LOOK } from '@lamplight/schema';
 import type { AgentReport, ContainerAction, Monitor, Settings, StorageReport } from '@lamplight/schema';
 import { Auth, MIN_PASSWORD, SESSION_DAYS } from './auth.ts';
 import { loadCatalog } from './catalog.ts';
-import { deviceWidgets } from './devices.ts';
+import { deviceWidgets, updatesWidget } from './devices.ts';
 import { hostWidget, uptimeWidget } from './host.ts';
 import { Connections, loadConnectors, secretKey } from './connections.ts';
 import type { DemoContainers } from './demo-containers.ts';
@@ -103,11 +103,12 @@ const monitorSchema = {
 const reportSchema = {
   type: 'object', required: ['cpus', 'memory', 'containers'],
   properties: {
-    cpus: byte, memory: byte,
+    cpus: byte, memory: byte, checked: byte,
     system: {
       type: 'object', additionalProperties: false, required: ['cpus', 'cpu', 'memory', 'used', 'net', 'uptime', 'disks'],
       properties: {
-        cpus: byte, cpu: byte, memory: byte, used: byte, net: byte, uptime: byte,
+        cpus: byte, cpu: byte, memory: byte, used: byte, net: byte, uptime: byte, temperature: byte, gpu: byte, os: word(200),
+        ssds: { type: 'object', maxProperties: 32, additionalProperties: byte },
         disks: rows(32, { path: word(200), total: byte, used: byte }),
       },
     },
@@ -130,6 +131,7 @@ const reportSchema = {
           project: { type: 'string', maxLength: 200 }, service: { type: 'string', maxLength: 200 },
           labels: { type: 'object', maxProperties: 20, additionalProperties: { type: 'string', maxLength: 200 } },
           ports: { type: 'array', maxItems: 200, items: byte },
+          via: word(80), update: { type: 'boolean' },
           tcp: rows(200, { private: byte, public: byte }),
           cpu: byte, ram: byte, disk: byte, net: byte,
         },
@@ -137,6 +139,14 @@ const reportSchema = {
     },
   },
 };
+
+/** Leaves out what this version does not know, so that an agent updated before the server still gets through. */
+function known(schema: any, value: unknown): unknown {
+  if (Array.isArray(value)) return schema.items ? value.map((v) => known(schema.items, v)) : value;
+  if (!schema.properties || typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).flatMap(([k, v]) => (Object.hasOwn(schema.properties, k) ? [[k, known(schema.properties[k], v)]] : [])));
+}
+const lenient = (schema: object) => ({ preValidation: async (req: { body?: unknown }) => { req.body = known(schema, req.body); } });
 
 /** The secret a local agent reads from a volume it shares with Lamplight. */
 export function agentToken(file: string): string {
@@ -161,11 +171,15 @@ const settingsSchema = {
         type: 'object', additionalProperties: false,
         properties: {
           tabs: { type: 'array', maxItems: 12, items: id }, filter: { type: 'string', maxLength: 100 },
+          name: word(80), color: { type: 'string', pattern: '^#[0-9a-f]{6}$' }, without: { type: 'array', maxItems: 100, items: word(200) },
+          // A name alone, so that it cannot lead anywhere but to a page.
+          site: { type: 'string', maxLength: 253, pattern: '^[\\w.-]+$' },
           // Only a logo Lamplight serves itself.
           icon: { type: 'string', maxLength: 300, pattern: '^(letter|/logos/[\\w-]+|/icons/(brand|mdi|own)/[^/]+)$' },
         },
       },
     },
+    later: { type: 'object', maxProperties: 200, additionalProperties: byte },
     copies: { type: 'array', maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['id', 'of'], properties: { id, of: id } } },
   },
 };
@@ -195,6 +209,13 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   const hub = new Hub(store, catalog, library);
   const source = demo?.source ?? liveSource(hub);
   const connections = new Connections(store, await loadConnectors(services, catalog), secretKey(keyFile));
+  // Containers that go online through the one a service is connected to, such as a VPN's.
+  connections.behind = (url) => {
+    const port = Number(URL.parse(url ?? '')?.port);
+    const all = hub.tasks()?.containers ?? [];
+    const gate = all.find((c) => c.ports.includes(port) || c.tcp?.some((p) => p.private === port) && c.name === URL.parse(url ?? '')?.hostname);
+    return gate ? all.filter((c) => c.via === gate.id || c.via === gate.name).map((c) => c.title) : [];
+  };
   const started = Date.now();
   const feed = () => demo && hub.report(demo.containers.report((Date.now() - started) / 1000));
   const storage = new StorageHistory(store);
@@ -234,9 +255,10 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     return deviceWidgets({
       id: 'host', name: store.get<string>('host.name') || { t: 'tasks.thisHost' }, tasks,
       load: {
-        cpu: Math.min(100, all.reduce((n, c) => n + c.cpu, 0)), ram: all.reduce((n, c) => n + c.ram, 0),
-        memory: tasks.memory, net: tasks.containers.reduce((n, c) => n + c.net, 0),
+        cpu: tasks.system?.cpu ?? Math.min(100, all.reduce((n, c) => n + c.cpu, 0)), ram: tasks.system?.used ?? all.reduce((n, c) => n + c.ram, 0),
+        memory: tasks.memory, net: tasks.system?.net ?? tasks.containers.reduce((n, c) => n + c.net, 0),
       },
+      system: tasks.system,
       disks: demo ? undefined : storage.volumes(),
     });
   };
@@ -244,6 +266,8 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     feed();
     const tasks = hub.tasks();
     const now = Date.now();
+    // Registries are only asked for a person who wants to know.
+    if (!demo && store.get<Settings>('settings')?.added?.includes('updates') && hub.outdated(now)) hub.look(now);
     const base = source.state(now, tasks);
     // Invented and real content are never mixed.
     const own: ReturnType<typeof connections.state> = demo ? { widgets: [], attention: [] } : connections.state(now);
@@ -253,14 +277,15 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
       ...(tasks ? [hostWidget(store.get<string>('host.name') || undefined, tasks, storage.volumes(), history())] : []),
       ...[uptimeWidget(summary())].filter((w) => w !== undefined),
       ...hostDevice(tasks),
+      ...(tasks ? [updatesWidget(tasks, !!connections.installer())] : []),
       ...others.list.flatMap((m) => deviceWidgets({
-        id: `machine.${m.id}`, name: m.name, containers: true, tasks: m.tasks,
+        id: `machine.${m.id}`, name: m.name, containers: true, tasks: m.tasks, system: m.system,
         load: m.system && { cpu: m.system.cpu, ram: m.system.used, memory: m.system.memory, net: m.system.net },
         disks: m.system?.disks.map((d) => ({ name: d.path, used: d.used, total: d.total })),
       })),
     ];
     return {
-      ...base, tasks, machines: others.list, containerPage: own.containerPage, hostName: store.get<string>('host.name') || undefined,
+      ...base, tasks, machines: others.list, containerPage: own.containerPage, sites: own.sites, hostName: store.get<string>('host.name') || undefined,
       attention: [...base.attention, ...others.attention, ...watched, ...own.attention],
       widgets: [...about, ...(demo ? hostDevice(tasks) : []), ...base.widgets, ...others.widgets, ...own.widgets],
     };
@@ -356,7 +381,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
 
   app.get('/api/state', async () => state());
 
-  app.post<{ Body: AgentReport }>('/api/agent/report', { schema: { body: reportSchema } }, async (req) => {
+  app.post<{ Body: AgentReport }>('/api/agent/report', { schema: { body: reportSchema }, ...lenient(reportSchema) }, async (req) => {
     const machine = sender.get(req);
     if (machine) machines.report(machine, req.body, Date.now(), req.ip);
     else hub.report(req.body);
@@ -465,17 +490,19 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   const listeners = new Set<() => void>();
 
   app.post<{ Params: { target: string; action: string } }>('/api/actions/:target/:action', async (req, reply) => {
-    const own = await connections.run(req.params.target, req.params.action);
+    const { target, action } = req.params;
+    const installer = target === 'updates' && action === 'install' ? connections.installer() : undefined;
+    const own = target === 'updates' && action === 'look' && hub.look() ? 'ok' : await connections.run(installer?.id ?? target, installer?.action ?? action);
     if (own === 'failed') return reply.code(502).send({ error: 'service' });
     // "restart:<id>" from a widget about a further machine's containers.
-    const [verb, container] = req.params.action.split(':');
-    const elsewhere = () => (verb === 'start' || verb === 'restart') && !!container && machines.command(container, verb);
-    if (own === 'unknown' && !source.run(req.params.target, req.params.action) && !elsewhere()) return reply.code(404).send({ error: 'unknown' });
+    const [verb, container] = action.split(':');
+    const elsewhere = () => (verb === 'start' || verb === 'stop' || verb === 'restart') && !!container && machines.command(container, verb);
+    if (own === 'unknown' && !source.run(target, action) && !elsewhere()) return reply.code(404).send({ error: 'unknown' });
     for (const push of listeners) push();
     return { ok: true };
   });
 
-  app.post<{ Body: StorageReport }>('/api/agent/storage', { schema: { body: storageSchema }, bodyLimit: 4 * 1024 * 1024 }, async (req) => {
+  app.post<{ Body: StorageReport }>('/api/agent/storage', { schema: { body: storageSchema }, ...lenient(storageSchema), bodyLimit: 4 * 1024 * 1024 }, async (req) => {
     storage.report(req.body);
     return { ok: true };
   });
@@ -523,7 +550,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
 
   // A first round at once, then every half minute.
   if (!demo) {
-    const timer = setInterval(check, EVERY * 1000);
+    const timer = setInterval(() => { void check(); connections.background(); }, EVERY * 1000);
     timer.unref();
     app.addHook('onClose', async () => clearInterval(timer));
     app.addHook('onReady', async () => void check());
@@ -556,6 +583,20 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   });
 
   app.get('/api/services', async () => connections.list());
+
+  // What answers on the usual ports of the machines known here, for programs that run outside of Docker.
+  // The targets are fixed: nobody can have another host or port tried.
+  app.post('/api/scan', async (): Promise<Answering[]> => {
+    if (demo) return [{ service: 'home-assistant', machine: '', port: 8123 }];
+    const { available } = connections.list();
+    const usual = available.filter((s) => s.port && available.filter((x) => x.port === s.port).length === 1);
+    const hosts = [{ machine: '', host: 'host.docker.internal' }, ...machines.list(Date.now()).flatMap((m) => (m.address ? [{ machine: m.id, host: m.address }] : []))];
+    const found = await Promise.all(hosts.flatMap(({ machine, host }) => usual.map(async (s) => {
+      const { up } = await checkAddress({ id: '', name: '', kind: 'tcp', group: 'services', target: `${host}:${s.port}` }, 800);
+      return up ? [{ service: s.id, machine, port: s.port! }] : [];
+    })));
+    return found.flat();
+  });
 
   app.post<{ Body: { service: string; name: string; fields: Record<string, string> } }>(
     '/api/connections', { schema: { body: connectionSchema } }, async (req, reply) => {

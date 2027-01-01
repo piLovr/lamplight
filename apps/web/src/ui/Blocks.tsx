@@ -1,8 +1,12 @@
-import type { Action, Block, Row, Size } from '@lamplight/schema';
+import type { Block, Row, Size, Text } from '@lamplight/schema';
 import { useState } from 'react';
-import { Dialog } from './Dialog.tsx';
+import type { ReactNode } from 'react';
+import { bytes } from '../format.ts';
 import { say, t } from '../i18n.ts';
+import { ActionButton, DetailsDialog } from './Actions.tsx';
 import { Calendar } from './Calendar.tsx';
+import { address } from '../target.ts';
+import { ink } from '../ink.ts';
 
 interface Props {
   body: Block;
@@ -14,54 +18,80 @@ interface Props {
   onFilter: (filter: string) => void;
   /** Opens a container in Tasks. */
   onShow: (key: string) => void;
-}
-
-function ActionButton({ action, onAction, className = '' }: { action: Action; onAction: Props['onAction']; className?: string }) {
-  const [armed, setArmed] = useState(false);
-  return (
-    <button
-      className={`b s ${className}${armed ? ' danger' : ''}`} onBlur={() => setArmed(false)}
-      onClick={(e) => {
-        if (action.confirm && !armed) {
-          e.currentTarget.focus();
-          return setArmed(true);
-        }
-        setArmed(false);
-        onAction(action.id);
-      }}
-    >
-      {armed ? t('action.sure') : say(action.label)}
-    </button>
-  );
+  /** Chooses between several forms of the same thing, drawn inside the block. */
+  choice?: ReactNode;
+  /** The container at a row's address, to be stopped and started from there. */
+  container?: (address: string) => { running: boolean; ram: number; run: (action: string) => void } | undefined;
+  /** Rows a person chose not to see. */
+  without?: string[];
 }
 
 const percent = (n: number) => `${Math.round(Math.max(0, Math.min(1, n)) * 100)}%`;
 
+/** Leads to the title's own page if there is one. */
+function Cover({ href, children }: { href?: string; children: ReactNode }) {
+  return href ? <a className="cover" href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <span className="cover">{children}</span>;
+}
+
 /** Draws one of the building blocks a widget consists of. */
-export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, onShow }: Props) {
+export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, onShow, choice, container, without: hidden }: Props) {
   const [details, setDetails] = useState<Row>();
-  const sub = (text: Parameters<typeof say>[0]) => !minimal && text !== undefined && <div className="mu sub">{say(text)}</div>;
+  const [option, setOption] = useState<string>();
+  const [without, setWithout] = useState<string[]>([]);
+  // With little text wanted, the first half of the sentence has to do.
+  const short = (text: Text) => (minimal ? say(text).split(', ')[0] : say(text));
+  const sub = (text: Text | undefined) => text !== undefined && text !== '' && <div className="mu sub">{short(text)}</div>;
 
   switch (body.type) {
+    case 'options': {
+      const current = body.options.find((o) => o.id === option) ?? body.options[0];
+      if (!current) return null;
+      const tabs = body.options.map((o) => (
+        <button key={o.id} className="tab" data-on={o.id === current.id ? '1' : '0'} aria-pressed={o.id === current.id} onClick={() => setOption(o.id)}>{say(o.label)}</button>
+      ));
+      return <Blocks {...{ size, cols, minimal, onAction, filter, onFilter, onShow, container }} without={hidden} body={current.body} choice={body.options.length > 1 && <div className="filters">{tabs}</div>} />;
+    }
+    case 'lines': {
+      const max = Math.max(1, ...body.lines.flat()) * 1.1;
+      const path = (line: number[]) => line.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(1, line.length - 1)) * 300).toFixed(1)} ${(60 - (v / max) * 60).toFixed(1)}`).join('');
+      return (
+        <>
+          <div className="kpis">
+            {body.figures.slice(0, size === 's' ? 1 : undefined).map((f, i) => (
+              <div key={i}>
+                <div className="mid">{f.value}<small>{f.unit}</small></div>
+                <div className={`sm line-${i < body.lines.length ? i : 'none'}`}>{say(f.label)}</div>
+              </div>
+            ))}
+          </div>
+          <svg className="lines" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+            {body.lines[0] && body.lines[0].length > 1 && <path className="area" d={`${path(body.lines[0])}L300 60L0 60Z`} />}
+            {body.lines.map((line, i) => line.length > 1 && <path key={i} className={`stroke line-${i}`} d={path(line)} vectorEffect="non-scaling-stroke" />)}
+          </svg>
+        </>
+      );
+    }
     case 'list': {
       const shown = size === 's' ? 0 : size === 'w' ? 3 : 7;
       const chosen = body.filters?.includes(filter) ? filter : '';
-      const rows = chosen ? body.rows.filter((r) => r.group === chosen) : body.rows;
-      const word = body.number !== undefined && typeof body.number !== 'string';
+      const rows = body.rows.filter((r) => (!chosen || r.group === chosen) && (!r.late || size !== 'w') && !(body.choose && hidden?.includes(say(r.title))));
+      const word = typeof body.number === 'object' && !('at' in body.number);
+      const numbered = body.number !== undefined && (!body.brief || size === 's');
       return (
         <div className="wb">
-          {body.number !== undefined && (
+          {numbered && (
             <div className="num">
               <div className="figure">
-                <span className={word || String(body.number).length > 6 ? 'mid' : 'big'}>{say(body.number)}</span>
+                <span className={word || say(body.number).length > 7 ? 'mid' : 'big'}>{say(body.number)}</span>
                 <span className="el unit">{say(body.unit)}</span>
               </div>
               {sub(body.sub)}
-              {body.action && <ActionButton action={body.action} onAction={onAction} className="act" />}
+              {body.action && <ActionButton action={body.action} onAction={onAction} className="b s act" />}
             </div>
           )}
           {shown > 0 && (
             <div className="rows">
+              {choice}
               {body.filters && size !== 'w' && (
                 <div className="filters">
                   {['', ...body.filters].map((f) => (
@@ -70,33 +100,28 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
                 </div>
               )}
               {body.note && <p className="note">{body.note}</p>}
-              {rows.slice(0, shown).map((row, i) => (
+              {rows.slice(0, body.dots ? 2 : shown).map((row, i) => {
+                const box = row.container ? container?.(row.container) : undefined;
+                const detail = box ? (box.running ? t('row.ram', { ram: bytes(box.ram) }) : t('status.exited')) : row.detail;
+                return (
                 <div className="row" key={i}>
                   {row.dot && <i className="dot" style={{ background: row.dot }} />}
                   <div className="row-main">
                     <div className="row-line">
                       <span className="el strong">{row.href ? <a href={row.href} target="_blank" rel="noopener noreferrer">{say(row.title)}</a> : say(row.title)}</span>
-                      <span className="mu nowrap">{say(row.value)}</span>
+                      <span className="mu nowrap">{box && !box.running ? '' : say(row.value)}</span>
                     </div>
-                    {row.detail !== undefined && !minimal && <div className="el mu sm">{say(row.detail)}</div>}
-                    {row.progress !== undefined && <div className="bar"><i style={{ width: percent(row.progress) }} /></div>}
+                    {detail !== undefined && !minimal && <div className="el mu sm">{say(detail)}</div>}
+                    {row.progress !== undefined && !(choice && size === 'w') && <div className="bar"><i style={{ width: percent(row.progress) }} /></div>}
                   </div>
-                  {row.details && <button className="b s" onClick={() => setDetails(row)}>{t('row.details')}</button>}
-                  {row.action && !row.details && <ActionButton action={row.action} onAction={onAction} />}
+                  {row.details && <button className="b s" onClick={() => setDetails(row)}>{t(row.details.actions ? 'row.review' : 'row.details')}</button>}
+                  {box && <ActionButton action={box.running ? { id: 'stop', label: t('action.stop'), confirm: true, ask: row.ask } : { id: 'start', label: t('action.start') }} onAction={box.run} />}
+                  {row.action && row.on !== undefined && <button className="switch" role="switch" aria-checked={row.on} aria-label={say(row.title)} onClick={() => onAction(row.action!.id)}><i /></button>}
+                  {row.action && row.on === undefined && !row.details && !box && <ActionButton action={row.action} onAction={onAction} />}
                 </div>
-              ))}
-              {details && (
-                <Dialog title={say(details.title)} onClose={() => setDetails(undefined)}>
-                  <p className="plot">{details.details!.text}</p>
-                  {details.details!.facts.map((f, i) => <div key={i} className="row-line"><span className="mu">{say(f.label)}</span><span>{say(f.value)}</span></div>)}
-                  {details.action && (
-                    <div className="chips">
-                      <button className="b p" onClick={() => { onAction(details.action!.id); setDetails(undefined); }}>{say(details.action.label)}</button>
-                      {details.action.id.startsWith('approve.') && <button className="b" onClick={() => { onAction(details.action!.id.replace('approve.', 'decline.')); setDetails(undefined); }}>{t('action.decline')}</button>}
-                    </div>
-                  )}
-                </Dialog>
-              )}
+                );
+              })}
+              {details && <DetailsDialog title={say(details.title)} details={details.details!} onAction={onAction} onClose={() => setDetails(undefined)} />}
               {body.dots && (
                 <div className="dots">
                   {body.dots.map((d) => <button key={d.id} title={d.title} aria-label={d.title} style={{ background: d.color, opacity: d.opacity }} onClick={() => onShow(d.id)} />)}
@@ -110,8 +135,8 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
     case 'system':
       return (
         <div className="system">
-          {size === 'l' && (
-            <div className="bays">
+          {(size === 'l' || size === 'x') && body.bays.length > 0 && (
+            <a className="bays" href="#storage" aria-label={t('nav.storage')}>
               {body.bays.map((bay, i) => (
                 <span key={i} className="bay" data-kind={bay.kind}>
                   {bay.fill !== undefined && <i style={{ height: percent(bay.fill) }} />}
@@ -119,7 +144,7 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
                   <span>{bay.fill !== undefined && percent(bay.fill)}<br />{bay.temperature !== undefined && `${bay.temperature}°`}</span>
                 </span>
               ))}
-            </div>
+            </a>
           )}
           <div className="gauges" data-two={size === 'w' ? '1' : '0'}>
             {body.gauges.map((g, i) => (
@@ -131,18 +156,20 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
                 <div className="bar"><i style={{ width: percent(g.progress) }} /></div>
               </div>
             ))}
-            {size === 'l' && !minimal && <div className="mu sm">{say(body.foot)}</div>}
+            {(size === 'l' || size === 'x') && !minimal && <div className="mu sm">{say(body.foot)}</div>}
           </div>
         </div>
       );
     case 'stacked': {
-      const bars = body.points.slice(cols === 2 || size === 'w' ? -24 : -48);
-      const max = Math.max(1, ...bars.map((p) => p.reduce((a, b) => a + b, 0)));
+      const off = body.series.map((s) => without.includes(say(s.name)));
+      const bars = body.points.slice(cols === 2 || size === 'w' ? -24 : -48).map((p) => p.map((v, j) => (off[j] ? 0 : v)));
+      // Below half a unit the bars stay low, so that silence does not look busy.
+      const max = Math.max(0.5, ...bars.map((p) => p.reduce((a, b) => a + b, 0)));
       return (
         <div className="chart">
           <div className="figure">
             <span className="big">{body.number}</span><span className="unit">{body.unit}</span>
-            {!minimal && size !== 'w' && <span className="mu el">{say(body.sub)}</span>}
+            {size !== 'w' && <span className="mu el">{short(body.sub)}</span>}
           </div>
           <div className="stack" aria-hidden="true">
             {bars.map((point, i) => (
@@ -153,9 +180,15 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
           </div>
           {size !== 'w' && (
             <div className="legend">
-              {body.series.map((s) => (
-                <span key={s.name}><i className="dot" style={{ background: s.color }} />{s.name} <b>{s.now}</b></span>
-              ))}
+              {body.series.map((s, i) => {
+                const name = say(s.name);
+                return (
+                  <button key={name} className="tab" data-on={off[i] ? '0' : '1'} aria-pressed={!off[i]} onClick={() => setWithout(off[i] ? without.filter((n) => n !== name) : [...without, name])}>
+                    <i className="dot" style={{ background: s.color }} />{name} <b>{s.now}</b>
+                  </button>
+                );
+              })}
+              {choice}
             </div>
           )}
         </div>
@@ -167,10 +200,11 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
           <div className="num">
             <span className="big">{body.number}</span>
             {sub(body.sub)}
-            {body.action && <ActionButton action={body.action} onAction={onAction} className="act" />}
+            {body.action && <ActionButton action={body.action} onAction={onAction} className="b s act" />}
           </div>
           {size !== 's' && (
             <div className="rows">
+              {choice}
               <div className="spark" aria-hidden="true">
                 {body.points.map((p, i) => <i key={i} style={{ height: percent(p) }} />)}
               </div>
@@ -180,19 +214,19 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
         </div>
       );
     case 'calendar':
-      return <Calendar body={body} size={size} cols={cols} />;
+      return <Calendar body={body} size={size} cols={cols} without={hidden} />;
     case 'covers': {
-      const n = cols === 2 ? 3 : size === 'x' ? 6 : size === 'l' ? 4 : 5;
+      const n = cols === 2 ? 3 : size === 'x' ? 6 : 3;
       return (
         <div className="covers" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
           {body.items.slice(0, n).map((c, i) => (
-            <figure key={i} style={{ background: c.background }}>
-              {c.image && <img src={c.image} alt="" loading="lazy" />}
-              <figcaption>
-                <span className="el">{c.href ? <a href={c.href} target="_blank" rel="noopener noreferrer">{c.title}</a> : c.title}</span>
-                <span className="el">{say(c.sub)}</span>
-              </figcaption>
-            </figure>
+            <Cover key={i} href={c.href && address(c.href, location.hostname)}>
+              <span className="poster" style={{ background: c.background, color: ink(c.background) }}>
+                {c.image && <img src={c.image} alt="" loading="lazy" />}
+                <b data-over={c.image ? '1' : '0'}>{c.title}</b>
+              </span>
+              <span className="mu sm el">{say(c.sub)}</span>
+            </Cover>
           ))}
         </div>
       );

@@ -3,8 +3,11 @@
   "email": "E-Mail",
   "password": "Passwort",
   "hosts": "Hosts",
-  "active": "Hosts aktiv",
+  "active": "Hosts",
   "certificates": "Zertifikate",
   "days": "{days} Tage",
-  "ends": "Zertifikat endet in {days} Tagen"
+  "ends": "Zertifikat endet in {days} Tagen",
+  "renew": "Erneuern",
+  "allValid": "Alle Zertifikate gültig",
+  "endsSoon": "{count} Zertifikate enden bald, das erste in {days} Tagen"
 }

@@ -1,0 +1,18 @@
+{
+  "/admin": "",
+  "/admin/users": [
+    {
+      "email": "alex@example.net",
+      "name": "Alex",
+      "userEnabled": true,
+      "lastActive": "2026-12-30 11:47:00 +00:00"
+    },
+    {
+      "email": "sam@example.net",
+      "name": "Sam",
+      "userEnabled": false,
+      "lastActive": null
+    }
+  ],
+  "/admin/users/overview": "<span class=\"d-block\">300</span><span class=\"d-block\"><strong>Amount:</strong> 2</span><span class=\"d-block\">12</span>"
+}

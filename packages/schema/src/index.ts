@@ -1,8 +1,15 @@
 // What the server sends and the interface draws. A widget is always built from
 // the same few blocks, so a service never ships its own user interface.
 
-/** Plain data such as a file name, or a key into the language files. */
-export type Text = string | { t: string; [param: string]: string | number };
+/** A point in time in Unix milliseconds. The browser knows the time zone, so it finds the words. */
+export interface Moment {
+  at: number;
+  /** Days other than today keep the time of day: "Fri 18:30". */
+  clock?: boolean;
+}
+
+/** Plain data such as a file name, a number, a moment, or a key into the language files. */
+export type Text = string | number | Moment | { t: string; [param: string]: string | number | Moment };
 
 export type Level = 'error' | 'warning' | 'info';
 export type Size = 's' | 'w' | 'l' | 'x';
@@ -12,6 +19,21 @@ export interface Action {
   label: Text;
   /** Asked twice before it runs. */
   confirm?: boolean;
+  /** What is asked then, such as "3 online, stop anyway?". */
+  ask?: Text;
+  /** Leads somewhere instead of running: a page of Lamplight ("#storage") or an address. */
+  href?: string;
+}
+
+/** More than fits a row, shown in a dialog. */
+export interface Details {
+  text: string;
+  /** Kind, year and the like, below the title. */
+  meta?: Text;
+  image?: string;
+  facts: { label: Text; value: Text }[];
+  /** The first one is the obvious choice. */
+  actions?: Action[];
 }
 
 export interface Row {
@@ -22,12 +44,19 @@ export interface Row {
   progress?: number;
   dot?: string;
   action?: Action;
+  /** Whether it is switched on; the action is then drawn as a switch. */
+  on?: boolean;
+  /** Only shown where there is a lot of room. */
+  late?: boolean;
+  /** The address of a program in a container of its own, which can then be stopped and started from here. */
+  container?: string;
+  /** What is asked before that container is stopped. */
+  ask?: Text;
   /** A page this row leads to; http or https only. */
   href?: string;
   /** What the widget's filter sorts it by, such as a person. */
   group?: string;
-  /** More than fits a row, shown on request. */
-  details?: { text: string; facts: { label: Text; value: Text }[] };
+  details?: Details;
 }
 
 /** `at` is "2027-01-05" for a whole day, otherwise an ISO time. */
@@ -35,6 +64,8 @@ export interface CalendarEvent {
   at: string;
   title: string;
   color?: string;
+  /** Which calendar it is from, where several are shown together. */
+  source?: string;
 }
 
 export interface Dot {
@@ -45,7 +76,11 @@ export interface Dot {
 }
 
 export type Block =
-  | { type: 'list'; number?: Text; unit?: Text; sub?: Text; action?: Action; rows: Row[]; filters?: string[]; dots?: Dot[]; note?: string }
+  | { type: 'list'; number?: Text; unit?: Text; sub?: Text; action?: Action; rows: Row[]; filters?: string[]; dots?: Dot[]; note?: string;
+      /** The rows say it all; the number only stands in where they do not fit. */
+      brief?: boolean;
+      /** A person may hide single rows in the widget's settings. */
+      choose?: boolean }
   | { type: 'calendar'; mode: 'week' | 'month' | 'agenda'; events: CalendarEvent[] }
   | {
       type: 'system';
@@ -53,7 +88,11 @@ export type Block =
       gauges: { label: Text; value: string; unit: string; progress: number }[];
       foot: Text;
     }
-  | { type: 'stacked'; number: string; unit: string; sub: Text; series: { name: string; color: string; now: number }[]; points: number[][] }
+  | { type: 'stacked'; number: string; unit: string; sub: Text; series: { name: Text; color: string; now: number | string }[]; points: number[][] }
+  /** Curves over the same time, each under a figure of its own; a figure without a curve may follow. */
+  | { type: 'lines'; figures: { value: string; unit: string; label: Text }[]; lines: number[][] }
+  /** The same thing in several ways, such as three periods, with a switch inside the widget. */
+  | { type: 'options'; options: { id: string; label: Text; body: Block }[] }
   | { type: 'spark'; number: string; sub: Text; action?: Action; points: number[]; from: Text }
   | { type: 'covers'; items: { title: string; sub: Text; background: string; image?: string; href?: string }[] };
 
@@ -84,6 +123,9 @@ export interface Attention {
   title: Text;
   text: Text;
   actions: Action[];
+  details?: Details;
+  /** The container it is about, as its key in Tasks. */
+  container?: string;
 }
 
 export interface State {
@@ -96,6 +138,8 @@ export interface State {
   hostName?: string;
   /** Where a connected manager shows one container of this host; "{id}" stands for it. */
   containerPage?: string;
+  /** Public names that a reverse proxy leads to a port. */
+  sites?: { name: string; port: number }[];
   attention: Attention[];
   widgets: Widget[];
 }
@@ -143,6 +187,8 @@ export interface Settings {
   widgets?: Record<string, WidgetPref>;
   /** Further widgets of the same thing, such as a second Jellyfin one. */
   copies?: { id: string; of: string }[];
+  /** Notices put off, by id, and until when (Unix milliseconds). */
+  later?: Record<string, number>;
 }
 
 /** What a person chose for one widget. */
@@ -153,6 +199,12 @@ export interface WidgetPref {
   tabs?: string[];
   /** The entry of the filter, such as a person; "" for everyone. */
   filter?: string;
+  name?: string;
+  color?: string;
+  /** Rows or calendars that are hidden, by name. */
+  without?: string[];
+  /** The public name a click on the title opens, instead of the address. */
+  site?: string;
 }
 
 /** What the agent reports about one container. Nothing else leaves the host. */
@@ -170,6 +222,10 @@ export interface RawContainer {
   ports: number[];
   /** Published TCP ports and where they lead. */
   tcp?: { private: number; public: number }[];
+  /** The container whose network it uses, such as a VPN. */
+  via?: string;
+  /** A newer image is waiting; missing while nobody asked. */
+  update?: boolean;
   /** Percent of the whole machine. */
   cpu: number;
   /** Bytes. */
@@ -188,6 +244,8 @@ export interface AgentReport {
   limits?: Limit[];
   /** What runs outside of Docker. */
   processes?: Program[];
+  /** When newer images were last looked for, in Unix milliseconds. */
+  checked?: number;
 }
 
 /** All processes of one name. */
@@ -205,7 +263,8 @@ export interface Program {
 export type ContainerAction = 'start' | 'stop' | 'restart';
 
 export interface AgentCommand {
-  action: ContainerAction;
+  /** "updates" looks for newer images of every container; it changes nothing. */
+  action: ContainerAction | 'updates';
   id: string;
 }
 
@@ -239,6 +298,9 @@ export interface Container extends Omit<RawContainer, 'labels' | 'project' | 'se
 }
 
 export interface Tasks {
+  system?: SystemInfo;
+  /** When newer images were last looked for, in Unix milliseconds. */
+  checked?: number;
   programs?: Program[];
   cpus: number;
   memory: number;
@@ -263,6 +325,14 @@ export interface ServiceList {
   }[];
   /** `refresh` is how often it is asked while someone looks, in milliseconds. */
   connected: { id: string; service: string; name: string; address?: string; error?: string; refresh: number }[];
+}
+
+/** A usual port that answers on a machine. */
+export interface Answering {
+  service: string;
+  /** The machine's id, "" for the one Lamplight runs on. */
+  machine: string;
+  port: number;
 }
 
 export interface VolumeInfo {
@@ -351,6 +421,14 @@ export interface SystemInfo {
   /** Seconds. */
   uptime: number;
   disks: { path: string; total: number; used: number }[];
+  /** Of the processor, in degrees Celsius. */
+  temperature?: number;
+  /** Percent. */
+  gpu?: number;
+  /** Name of the operating system. */
+  os?: string;
+  /** SSDs by device name. Never spinning drives: asking could wake them. */
+  ssds?: Record<string, number>;
 }
 
 /** One window of one AI subscription, as the companion read it. */
@@ -387,13 +465,17 @@ export interface HomeItem {
   value?: string;
   /** Set for what can be switched. */
   on?: boolean;
-  /** 0 to 1: brightness or position. */
+  /** 0 to 1: brightness, position, or a share of the whole. */
   level?: number;
+  /** Open doors and windows and unlocked locks are worth a word at the top. */
+  open?: boolean;
 }
 
 export interface HomeRoom {
   /** "" for what is in no area. */
   name: string;
+  /** Not a room: what the flat uses. Named by the interface. */
+  energy?: boolean;
   /** The room's temperature. */
   value?: string;
   items: HomeItem[];
@@ -402,7 +484,8 @@ export interface HomeRoom {
 /** What the Home page shows. */
 export interface Home {
   rooms: HomeRoom[];
-  scenes: { id: string; name: string }[];
+  /** `on` is the one chosen last. */
+  scenes: { id: string; name: string; on?: boolean }[];
 }
 
 export interface HomeState extends Home {

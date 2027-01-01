@@ -1,7 +1,7 @@
 // Unread mail per mailbox, asked over IMAP. STATUS only counts: nothing is opened or marked as read.
 import type { Connector, Context } from '../../packages/schema/src/connector.ts';
 
-interface Box { user: string; unread?: number; stored?: number; today?: number; failed?: 'login' | 'server' }
+interface Box { user: string; unread?: number; stored?: number; today?: number; spam?: number; sent?: number; bytes?: number; failed?: 'login' | 'server' }
 
 const quoted = (text: string) => `"${text.replace(/[\r\n]/g, '').replace(/[\\"]/g, '\\$&')}"`;
 
@@ -21,8 +21,21 @@ async function ask(context: Context, user: string, password: string): Promise<Bo
     const day = new Date(context.now).toUTCString().split(' ');
     const found = await line.say(`a4 SEARCH SINCE ${day[1]}-${day[2]}-${day[3]}`, /^a4 \w+.*\r\n/m);
     const today = /^\* SEARCH((?: \d+)*)/m.exec(found)?.[1]?.split(' ').filter(Boolean).length ?? 0;
-    await line.say('a5 LOGOUT', /^a5 \w+/m).catch(() => {});
-    return { user, unread: Number(unread), stored: Number(/MESSAGES (\d+)/.exec(status)?.[1] ?? 0), today };
+    const folders = await line.say('a5 LIST "" "*"', /^a5 \w+.*\r\n/m);
+    // The server marks the folders for spam and for what was sent, whatever they are called.
+    const since = async (mark: string, n: number) => {
+      const name = new RegExp(`^\\* LIST \\([^)]*\\\\${mark}\\b[^)]*\\) \\S+ (.+?)\\r$`, 'mi').exec(folders)?.[1];
+      if (!name) return undefined;
+      await line.say(`b${n} EXAMINE ${name}`, new RegExp(`^b${n} \\w+.*\\r\\n`, 'm'));
+      const hits = await line.say(`c${n} SEARCH SINCE ${day[1]}-${day[2]}-${day[3]}`, new RegExp(`^c${n} \\w+.*\\r\\n`, 'm'));
+      return /^\* SEARCH((?: \d+)*)/m.exec(hits)?.[1]?.split(' ').filter(Boolean).length ?? 0;
+    };
+    const spam = await since('Junk', 1);
+    const sent = await since('Sent', 2);
+    const quota = await line.say('a6 GETQUOTAROOT INBOX', /^a6 \w+.*\r\n/m);
+    const kilobytes = /STORAGE (\d+)/.exec(quota)?.[1];
+    await line.say('a7 LOGOUT', /^a7 \w+/m).catch(() => {});
+    return { user, unread: Number(unread), stored: Number(/MESSAGES (\d+)/.exec(status)?.[1] ?? 0), today, spam, sent, bytes: kilobytes === undefined ? undefined : Number(kilobytes) * 1024 };
   } catch {
     return { user, failed: 'server' };
   } finally {
@@ -55,12 +68,15 @@ export const connector: Connector = {
     const { boxes } = cache;
     const read = boxes.filter((b) => !b.failed);
     const unread = read.reduce((n, b) => n + b.unread!, 0);
+    type Count = 'today' | 'spam' | 'sent' | 'bytes' | 'stored';
+    const sum = (key: Count) => read.reduce((n, b) => n + (b[key] ?? 0), 0);
+    const known = (key: Count) => read.some((b) => b[key] !== undefined);
     return {
       active: unread > 0,
       views: [{
         id: 'unread', label: t('unread'),
         body: {
-          type: 'list', number: read.length ? String(unread) : '–', unit: t('unreadUnit'),
+          type: 'list', number: read.length ? unread : '–', unit: t('unreadUnit'),
           sub: t('in', { count: read.filter((b) => b.unread! > 0).length, total: boxes.length }),
           rows: boxes.map((b) => (b.failed
             ? { title: b.user, value: t(b.failed === 'login' ? 'badLogin' : 'silent'), dot: '#ff7360' }
@@ -69,8 +85,12 @@ export const connector: Connector = {
       }, {
         id: 'today', label: t('today'),
         body: {
-          type: 'list', number: read.length ? String(read.reduce((n, b) => n + b.today!, 0)) : '–', sub: t('arrived'),
-          rows: read.map((b) => ({ title: b.user, value: String(b.today) })),
+          type: 'list', number: read.length ? sum('today') : '–', unit: t('received'), sub: known('spam') ? t('spam', { count: sum('spam') }) : t('arrived'),
+          rows: [
+            ...(known('sent') ? [{ title: t('sent'), value: sum('sent') }] : []),
+            { title: t('stored'), value: known('bytes') ? (sum('bytes') >= 1e9 ? `${(sum('bytes') / 1e9).toFixed(1)} GB` : `${Math.round(sum('bytes') / 1e6)} MB`) : t('mails', { count: sum('stored') }) },
+            ...read.map((b) => ({ title: b.user, value: b.today!, late: true })),
+          ],
         },
       }],
     };

@@ -1,4 +1,4 @@
-import type { ContainerAction, HomeState, Monitor, Override, ServiceList, Settings, State, Storage, Uptime } from '@lamplight/schema';
+import type { Answering, ContainerAction, HomeState, Monitor, Override, ServiceList, Settings, State, Storage, Uptime } from '@lamplight/schema';
 
 /** `null` returns a field to automatic. */
 export type Changes = Record<string, { [K in keyof Override]?: string | null }>;
@@ -51,6 +51,7 @@ export const api = {
   control: (id: string) => call('POST', `/api/home/${encodeURIComponent(id)}`),
   hideHome: (hidden: string[]) => call('PUT', '/api/home/hidden', { hidden }),
   services: () => call<ServiceList>('GET', '/api/services'),
+  scan: () => call<Answering[]>('POST', '/api/scan'),
   connect: (service: string, name: string, fields: Record<string, string>) =>
     call<{ id: string; error?: string }>('POST', '/api/connections', { service, name, fields }),
   disconnect: (id: string) => call('DELETE', `/api/connections/${encodeURIComponent(id)}`),

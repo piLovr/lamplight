@@ -1,0 +1,16 @@
+{
+  "url": "Address",
+  "token": "Admin token",
+  "help": "1. Vaultwarden only shows numbers on its admin page. Switch it on with the environment variable ADMIN_TOKEN and restart Vaultwarden.\n2. Enter the token itself here, not the scrambled form that starts with $argon2.\n3. Lamplight reads the number of users and items and when someone was last active. It never sees a password.\n4. Vaultwarden does not tell other programs about failed logins or backups, so they are not shown.",
+  "vault": "Vault",
+  "items": "items",
+  "users": "users",
+  "ofUsers": "of {count} users",
+  "usersTitle": "Users",
+  "lastActive": "Last active",
+  "activity": "Logins",
+  "active": "active",
+  "inDay": "in the last 24 hours",
+  "never": "never",
+  "disabled": "switched off"
+}

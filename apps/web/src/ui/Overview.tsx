@@ -1,4 +1,4 @@
-import type { ContainerAction, Layout, Look, Settings, Size, State, Widget } from '@lamplight/schema';
+import type { Attention, ContainerAction, Layout, Look, Settings, Size, State, Widget } from '@lamplight/schema';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { columns, dragged, GAP, layoutFor, lift, move, resize, ROW, solve } from '../grid.ts';
@@ -11,7 +11,7 @@ import { AttentionCards, headline, LEVEL_COLOR, useAttention } from './Attention
 import { WidgetCard } from './WidgetCard.tsx';
 import { WidgetSettings } from './WidgetSettings.tsx';
 import { Welcome } from './Welcome.tsx';
-import { shown as instances } from '../widgets.ts';
+import { shown as instances, withContainer } from '../widgets.ts';
 
 interface Props {
   state: State;
@@ -40,11 +40,14 @@ function track(onMove: (e: PointerEvent) => void, onEnd: () => void) {
 export function Overview({ state, settings, onChange, onAction, icons, onContainer, onShow, onOverride }: Props) {
   const [edited, setEdited] = useState<string>();
   const containers = state.tasks?.containers ?? [];
+  // Programs on other machines can be stopped from here too.
+  const everywhere = [...containers, ...(state.machines ?? []).flatMap((m) => m.tasks?.containers ?? [])];
   const editing_ = containers.find((c) => c.key === edited);
   const [configured, setConfigured] = useState<string>();
   const menuItems = (w: Widget) => {
     const c = behind(w, containers);
-    const url = address(w.open, location.hostname);
+    const site = settings.widgets?.[w.id]?.site;
+    const url = site ? `https://${site}` : address(w.open, location.hostname);
     const act = (action: ContainerAction, confirm = false) => ({ label: t(`action.${action}`), confirm, run: () => onContainer(c!.id, action) });
     return [
       ...(url ? [{ label: t('widget.open'), detail: new URL(url).host, run: () => void window.open(url, '_blank', 'noopener') }] : []),
@@ -62,7 +65,12 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
   const [history, setHistory] = useState<Settings[]>([]);
   const [drag, setDrag] = useState<{ id: string; x: number; y: number }>();
   const grid = useRef<HTMLElement>(null);
-  const attention = useAttention(state.attention, look);
+  const notices = state.attention.filter((a) => a.level !== 'warning' || !((settings.later?.[a.id] ?? 0) > Date.now()));
+  const attention = useAttention(notices, look);
+  const postpone = (item: Attention) => {
+    const later = Object.fromEntries(Object.entries(settings.later ?? {}).filter(([, until]) => until > Date.now()));
+    onChange({ ...settings, later: { ...later, [item.id]: Date.now() + 86_400_000 } });
+  };
 
   useLayoutEffect(() => {
     const el = grid.current;
@@ -74,7 +82,8 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
   }, []);
 
   const cols = columns(width);
-  const all = instances(state.widgets, settings);
+  const all = instances(state.widgets, settings, (title, view) => t('widget.part', { name: say(title), part: settings.language === 'de' ? say(view) : say(view).toLowerCase() })).map((w) => withContainer(w, behind(w, containers)));
+  const own = (action: string) => /^(start|stop|restart):(.+)$/.exec(action);
   const widgets = all.filter((w) => !settings.hidden.includes(w.id));
   const hidden = all.filter((w) => settings.hidden.includes(w.id));
   const ids = widgets.map((w) => w.id);
@@ -171,7 +180,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
     <>
       <div className="title">
         <div className="title-main">
-          <h1 className="h1">{headline(state.attention)}</h1>
+          <h1 className="h1">{look.text === 'full' || !notices.length ? headline(notices) : t('headline.short', { count: notices.length })}</h1>
           {attention.bar}
         </div>
         <div className="chips">
@@ -185,11 +194,11 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
             <button className="b" onClick={() => setEditing(!editing)}>{t(editing ? 'edit.done' : 'edit.arrange')}</button>
           )}
         </div>
-        {look.text === 'full' && (editing || state.headsub) && <p className="mu">{editing ? t('edit.hint') : say(state.headsub)}</p>}
+        {look.text === 'full' && (editing || state.headsub) && <p className="mu">{editing ? t('edit.hint') : `${say(state.headsub)}${look.color === 'active' ? ` ${t('overview.lit')}` : ''}`}</p>}
       </div>
 
       {!settings.welcomed && <Welcome containers={containers} machines={state.machines ?? []} onClose={() => onChange({ ...settings, welcomed: true })} />}
-      {attention.cards && <AttentionCards items={state.attention} onAction={onAction} />}
+      {attention.cards && <AttentionCards items={notices} onAction={onAction} onShow={onShow} onLater={postpone} short={look.text === 'minimal'} />}
 
       {editing && hidden.length > 0 && (
         <div className="chips center">
@@ -204,7 +213,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
 
       {!all.length && <p className="pn">{t('overview.empty')}</p>}
       {all.filter((w) => w.id === configured).map((w) => (
-        <WidgetSettings key={w.id} library={state.tasks?.library ?? []} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onClose={() => setConfigured(undefined)} />
+        <WidgetSettings key={w.id} sites={(state.sites ?? []).filter((s) => s.port === Number(URL.parse(w.open ?? '')?.port))} library={state.tasks?.library ?? []} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onClose={() => setConfigured(undefined)} />
       ))}
 
       {editing_ && (
@@ -219,8 +228,13 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
             <WidgetCard
               key={w.id} widget={w} menuItems={menuItems(w)} look={look} size={shown.sizes[w.id]!} cols={cols} editing={editing} dragging={dragged}
               style={{ ...px(p), ...(dragged ? { left: drag.x, top: drag.y } : {}) }}
-              onAction={(action) => onAction(w.source, action)}
-              url={address(w.open, location.hostname)} onSettings={() => setConfigured(w.id)} onShowContainer={onShow}
+              onAction={(action) => { const c = w.service ? own(action) : null; return c ? onContainer(c[2]!, c[1] as ContainerAction) : onAction(w.source, action); }}
+              container={(open) => {
+                const c = behind({ ...w, open }, everywhere);
+                return c && { running: c.state === 'running', ram: c.ram, run: (action) => onContainer(c.id, action as ContainerAction) };
+              }}
+              without={settings.widgets?.[w.id]?.without}
+              url={settings.widgets?.[w.id]?.site ? `https://${settings.widgets[w.id]!.site}` : address(w.open, location.hostname)} onSettings={() => setConfigured(w.id)} onShowContainer={onShow}
               filter={settings.widgets?.[w.id]?.filter ?? ''}
               onFilter={(filter) => onChange({ ...settings, widgets: { ...settings.widgets, [w.id]: { ...settings.widgets?.[w.id], filter } } })}
               onDrag={startDrag(w.id)} onResizeDrag={startResize(w.id, w.sizes)}

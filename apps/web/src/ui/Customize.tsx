@@ -40,7 +40,7 @@ function ThemeFile({ look, onChange }: { look: Look; onChange: (change: Partial<
   );
 }
 
-export function Customize({ settings, onChange, onClose }: { settings: Settings; onChange: (s: Settings) => void; onClose: () => void }) {
+export function Customize({ settings, onChange, onClose, onLogout }: { settings: Settings; onChange: (s: Settings) => void; onClose: () => void; onLogout: () => void }) {
   const { look } = settings;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -125,6 +125,7 @@ export function Customize({ settings, onChange, onClose }: { settings: Settings;
         {group('gaps', ['fill', 'keep'], t(`hint.gaps.${look.gaps}`))}
         {group('activeFirst', [false, true], t('hint.activeFirst'))}
         {group('corners', [8, 16, 26])}
+        <div><button className="b" onClick={onLogout}>{t('head.logout')}</button></div>
         <div>
           <span className="label">{t('set.language')}</span>
           <div className="chips">

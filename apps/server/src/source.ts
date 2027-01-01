@@ -18,7 +18,7 @@ export const liveSource = (hub: Hub): Source => ({
     const broken = tasks.containers.filter((c) => c.unhealthy);
     const running = tasks.containers.filter((c) => c.state === 'running').length;
     const attention: Attention[] = broken.map((c) => ({
-      id: c.id, level: 'error', title: t('alert.notResponding', { name: c.title }), text: t('alert.failsHealth'),
+      id: c.id, level: 'error', title: t('alert.notResponding', { name: c.title }), text: t('alert.failsHealth'), container: c.key,
       actions: [{ id: 'restart', label: t('action.restart') }],
     }));
     return {

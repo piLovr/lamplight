@@ -12,11 +12,16 @@ export const connector: Connector = {
       json<{ connections: Record<string, { connected: boolean }> }>('/rest/system/connections', request),
       json<{ myID: string }>('/rest/system/status', request),
     ]);
+    const stats = await json<Record<string, { lastFile?: { at?: string } }>>('/rest/stats/folder', request).catch((): Record<string, { lastFile?: { at?: string } }> => ({}));
+    // Folders in which nothing ever changed carry a date from before there were computers.
+    const changed = (id: string) => Math.max(0, Date.parse(stats[id]?.lastFile?.at ?? '') || 0);
     const states = await Promise.all(folders.map(async (f) => {
       const status = f.paused ? undefined : await json<{ state: string; needBytes: number; globalBytes: number }>(`/rest/db/status?folder=${encodeURIComponent(f.id)}`, request);
-      return { name: f.label || f.id, state: status?.state ?? 'paused', done: status?.globalBytes ? 1 - status.needBytes / status.globalBytes : 1 };
+      return { name: f.label || f.id, at: changed(f.id), state: status?.state ?? 'paused', done: status?.globalBytes ? 1 - status.needBytes / status.globalBytes : 1 };
     }));
     const others = devices.filter((d) => d.deviceID !== self.myID);
+    const last = Math.max(0, ...states.map((s) => s.at));
+    const inSync = states.filter((s) => s.done >= 1).length;
     const failed = states.filter((s) => s.state === 'error');
     return {
       active: states.some((s) => s.state === 'syncing'),
@@ -25,8 +30,10 @@ export const connector: Connector = {
         {
           id: 'folders', label: t('folders'),
           body: {
-            type: 'list', number: String(states.filter((s) => s.done >= 1).length), sub: t('inSync', { total: states.length }),
-            rows: states.map((s) => (s.done < 1 ? { title: s.name, progress: s.done } : { title: s.name, value: t(s.state === 'paused' ? 'paused' : s.state === 'error' ? 'failed' : 'upToDate') })),
+            type: 'list',
+            ...(last ? { number: { at: last, clock: true }, sub: t('lastChange', { count: inSync, total: states.length }) } : { number: inSync, sub: t('inSync', { total: states.length }) }),
+            action: { id: 'rescan', label: t('rescan') },
+            rows: states.map((s) => (s.done < 1 ? { title: s.name, progress: s.done } : { title: s.name, value: t(s.state === 'paused' ? 'paused' : s.state === 'error' ? 'failed' : 'upToDate'), ...(s.at && s.state !== 'paused' && s.state !== 'error' ? { value: { at: s.at, clock: true } } : {}) })),
           },
         },
         {
@@ -38,5 +45,9 @@ export const connector: Connector = {
         },
       ],
     };
+  },
+  async act({ text, fields }, action) {
+    if (action !== 'rescan') throw new Error('unknown action');
+    await text('/rest/db/scan', { method: 'POST', headers: { 'X-API-Key': fields.apiKey! } });
   },
 };

@@ -6,7 +6,9 @@
   "week": "Week",
   "month": "Month",
   "collections": "Collections",
-  "contactsIn": "contacts, {count} calendars",
   "entries": "{count} entries",
-  "contacts": "{count} contacts"
+  "contacts": "{count} contacts",
+  "lastChange": "last change, {count} calendars",
+  "calendars": "calendars",
+  "contactsTitle": "Contacts"
 }

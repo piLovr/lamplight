@@ -8,7 +8,8 @@
       {
         "hostname": "phone",
         "lastSeen": "2026-12-01T00:00:00Z",
-        "expires": "2027-01-02T00:00:00Z"
+        "expires": "2027-01-02T00:00:00Z",
+        "updateAvailable": true
       }
     ]
   }

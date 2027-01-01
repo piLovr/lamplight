@@ -8,7 +8,13 @@
   "recent": "Recent",
   "playsToday": "plays today",
   "online": "of {total} online",
-  "plays": "{count} this week",
-  "hoursAgo": "{count} h ago",
-  "daysAgo": "{count} d ago"
+  "out": "{speed} Mbit/s out",
+  "outConverting": "{speed} Mbit/s out, {count} converting",
+  "direct": "{name}, {device}, direct",
+  "converting": "{name}, {device}, converting",
+  "convertingTo": "{name}, {device}, converting to {height}p",
+  "finished": "{name}, finished",
+  "total": "{hours} h {minutes} min in total",
+  "hours": "{hours} h",
+  "hoursWeek": "hours watched this week"
 }

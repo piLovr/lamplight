@@ -1,8 +1,5 @@
 {
   "url": "Address, for example http://fritz.box",
-  "traffic": "Traffic",
-  "rates": "Mbit/s down, {up} up",
-  "since": "earlier",
   "offline": "No internet connection",
   "offlineText": "The Fritzbox says it is not connected",
   "total": "Total",
@@ -12,11 +9,20 @@
   "hours": "{count} h",
   "user": "FRITZ!Box user (only for usage per device)",
   "password": "Password of that user",
-  "devices": "Devices",
-  "average": "Mbit/s, average of the last 10 minutes",
-  "both": "{down} down, {up} up",
   "box": "The FRITZ!Box itself",
   "rest": "All other devices",
   "noLogin": "No usage per device",
-  "noLoginText": "Check user, password and the user's permissions"
+  "noLoginText": "Check user, password and the user's permissions",
+  "speed": "Speed",
+  "live": "Live",
+  "top": "Top",
+  "down": "Down",
+  "up": "Up",
+  "activeDevices": "Active devices",
+  "downSplit": "down, split by device",
+  "upSplit": "up, split by device",
+  "spanHours": "{count} h",
+  "spanDays": "{count} days",
+  "inHours": "down and up, last {count} h",
+  "inDays": "down and up, last {count} days"
 }

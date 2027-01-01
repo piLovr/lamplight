@@ -13,5 +13,10 @@
   "badLogin": "login refused",
   "silent": "no answer",
   "today": "Today",
-  "arrived": "arrived today"
+  "arrived": "today",
+  "received": "received",
+  "spam": "{count} sorted out as spam today",
+  "sent": "Sent",
+  "stored": "Stored",
+  "mails": "{count} mails"
 }

@@ -13,5 +13,10 @@
   "badLogin": "Anmeldung abgelehnt",
   "silent": "keine Antwort",
   "today": "Heute",
-  "arrived": "heute angekommen"
+  "arrived": "heute",
+  "received": "angekommen",
+  "spam": "{count} heute als Spam aussortiert",
+  "sent": "Gesendet",
+  "stored": "Gespeichert",
+  "mails": "{count} Mails"
 }

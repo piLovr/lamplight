@@ -38,6 +38,50 @@
       "attributes": {
         "friendly_name": "Film"
       }
+    },
+    {
+      "entity_id": "sensor.hall_temperature",
+      "state": "19.5",
+      "attributes": {
+        "friendly_name": "Hall Temperature",
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    {
+      "entity_id": "sensor.hall_humidity",
+      "state": "47.6",
+      "attributes": {
+        "device_class": "humidity",
+        "unit_of_measurement": "%"
+      }
+    },
+    {
+      "entity_id": "sensor.flat_power",
+      "state": "412",
+      "attributes": {
+        "friendly_name": "Flat",
+        "device_class": "power",
+        "unit_of_measurement": "W"
+      }
+    },
+    {
+      "entity_id": "sensor.server_power",
+      "state": "0.103",
+      "attributes": {
+        "friendly_name": "Server",
+        "device_class": "power",
+        "unit_of_measurement": "kW"
+      }
+    },
+    {
+      "entity_id": "sensor.today",
+      "state": "6.8",
+      "attributes": {
+        "friendly_name": "Today",
+        "device_class": "energy",
+        "unit_of_measurement": "kWh"
+      }
     }
   ],
   "/api/services/homeassistant/toggle": [],

@@ -2,11 +2,13 @@
   "url": "Address",
   "apiKey": "API key",
   "queue": "Queue",
-  "paused": "paused",
   "left": "{count} left",
   "pause": "Pause",
   "resume": "Resume",
   "done": "Done",
-  "lately": "latest downloads",
-  "failed": "failed"
+  "failed": "failed",
+  "pausedWaiting": "Paused, {count} waiting",
+  "leftLimit": "{count} left, limit {limit} MB/s",
+  "doneSize": "done, {size}",
+  "lastDay": "downloaded in 24 h"
 }

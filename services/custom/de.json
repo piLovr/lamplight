@@ -1,0 +1,7 @@
+{
+  "help": "Für eine App, die kein Widget hat und die du nicht ändern kannst. Die Datei sagt, wo gefragt wird, was zu sehen ist und was es kann. Ein Beispiel und einen Auftrag für eine KI findest du auf der Seite Dienste unter „Erweitern“.",
+  "url": "Adresse der App",
+  "file": "Widget-Datei",
+  "token": "Schlüssel, wird als „Authorization: Bearer“ gesendet oder dort, wo in der Datei secret.token steht",
+  "alert": "Dein eigenes Widget"
+}

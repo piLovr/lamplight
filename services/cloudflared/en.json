@@ -6,5 +6,9 @@
   "off": "down",
   "connections": "{count} connections to Cloudflare",
   "down": "The tunnel is down",
-  "downText": "No connection to Cloudflare"
+  "downText": "No connection to Cloudflare",
+  "sites": "Sites",
+  "reachable": "sites reachable from outside",
+  "check": "Check now",
+  "silent": "no answer"
 }

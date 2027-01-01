@@ -4,10 +4,19 @@
   "queue": "Warteschlange",
   "soon": "Demnächst",
   "inQueue": "in der Warteschlange",
-  "next14": "in den nächsten 14 Tagen",
   "stuck": "Radarr braucht einen Blick",
   "stuckText": "Downloads mit Problem: {count}",
   "library": "Bibliothek",
   "missing": "fehlen",
-  "inLibrary": "In der Bibliothek"
+  "inLibrary": "In der Bibliothek",
+  "films": "Filme",
+  "next": "{title}, {when}",
+  "nothing": "nichts in den nächsten 60 Tagen",
+  "ofFilms": "von {total} Filmen",
+  "wanted": "Gesucht",
+  "search": "Suchen",
+  "searchAsk": "Nach {count} suchen?",
+  "cinema": "im Kino",
+  "digital": "im Streaming",
+  "disc": "auf Disc"
 }

@@ -1,0 +1,7 @@
+{
+  "help": "For an app that has no widget and that you cannot change. The file says where to ask, what to show and what it can do. An example and a brief for an AI are on the Services page under “Extend it”.",
+  "url": "Address of the app",
+  "file": "Widget file",
+  "token": "Key, sent as “Authorization: Bearer” or where the file says secret.token",
+  "alert": "Your own widget"
+}

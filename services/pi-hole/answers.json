@@ -15,7 +15,8 @@
       "active": 7
     },
     "gravity": {
-      "domains_being_blocked": 90000
+      "domains_being_blocked": 90000,
+      "last_update": 1798500000
     }
   },
   "/api/dns/blocking": {

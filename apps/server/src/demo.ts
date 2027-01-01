@@ -16,7 +16,7 @@ const COVERS = [
 ] as const;
 
 const LOGOS: Record<string, string> = {
-  media: 'jellyfin', covers: 'jellyfin', downloads: 'sabnzbd', game: 'palworld', router: 'fritzbox', requests: 'seerr', dns: 'pi-hole', ai: 'claude',
+  media: 'jellyfin', covers: 'jellyfin', downloads: 'sabnzbd', game: 'palworld', router: 'fritzbox', requests: 'seerr', dns: 'pi-hole', ai: 'claude', vault: 'vaultwarden#dark', sites: 'cloudflared',
 };
 
 const DEVICES = [['Desktop', '#ff8f8f', 212], ['NAS', '#f2dc5a', 118], ['TV', '#7d86ff', 34], ['Phone', '#7fdca4', 9], ['Laptop', '#d9a6ff', 6]] as const;
@@ -60,7 +60,7 @@ export class Demo implements Source {
     if (this.#botDown) {
       attention.push({
         id: 'bot', level: 'error', title: t('demo.notResponding', { name: 'Chat bot' }),
-        text: t('demo.failsHealth', { time: '11:52' }), actions: [{ id: 'restart', label: t('action.restart') }],
+        text: t('demo.failsHealth', { time: '11:52' }), container: 'local/bot/chat-bot', actions: [{ id: 'restart', label: t('action.restart') }],
       });
     }
     if (this.#certificate) {
@@ -73,6 +73,11 @@ export class Demo implements Source {
       attention.push({
         id: 'request', level: 'info', title: 'The Last Ferry', text: t('demo.filmFor', { name: 'Alex', size: '9 GB' }),
         actions: [{ id: 'approve', label: t('action.approve') }, { id: 'decline', label: t('action.decline') }],
+        details: {
+          text: 'On the evening the island ferry stops for good, its captain takes one passenger too many.', meta: t('demo.film', { year: '2025', length: '1 h 52 min' }),
+          facts: [{ label: t('demo.requestedBy'), value: 'Alex' }, { label: t('demo.size'), value: '9 GB' }, { label: t('demo.goesTo'), value: 'Radarr' }],
+          actions: [{ id: 'approve', label: t('action.approve') }, { id: 'decline', label: t('action.decline') }],
+        },
       });
     }
     const running = 24 - (this.#botDown ? 1 : 0) - this.#stopped.size;
@@ -102,7 +107,9 @@ export class Demo implements Source {
     const players = [['meadow', 'Meadow', 3, '5.1 GB'], ['quarry', 'Quarry', 1, '3.4 GB']] as const;
     const online = players.reduce((n, p) => n + (this.#stopped.has(p[0]) ? 0 : p[2]), 0);
     const points = Array.from({ length: 48 }, (_, i) => DEVICES.map((d, j) => Math.max(1, d[2] * (1 + 0.5 * wave(j + 2, (i + s / 2) * 0.7)))));
+    const total = (p: number[]) => p.reduce((a, b) => a + b, 0);
     const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+    const length = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
     const first = (31 * 60 + s) % (52 * 60);
     const second = (74 * 60 + s) % (118 * 60);
 
@@ -123,19 +130,25 @@ export class Demo implements Source {
           ],
           foot: t('demo.uptime', { days: 17 }),
         }],
+        ['drives', { ...list(t('demo.awake'), '', t('demo.since', { time: '13:18' }), [
+          { title: 'SABnzbd', value: '13:18', detail: t('demo.writing') }, { title: 'Jellyfin', value: '11:30', detail: t('demo.reading') },
+        ]), action: { id: 'history', label: t('host.history'), href: '#storage' } } as Block],
         ['space', list('5.8', 'TB', t('demo.freeSpace'), [
           { title: 'Volume 1', value: '58%', progress: 0.58 }, { title: 'Volume 2', value: '22%', progress: 0.22 },
         ])],
       ], { active: false }),
 
       widget('media', 'Jellyfin', '#cfabf9', 'l', small, [
-        ['now', list('2', t('demo.watching'), t('demo.outgoing', { speed: 34 }), [
-          { title: 'Northern Light, S02 E04', value: `${clock(first)} / 52:00`, detail: t('demo.direct', { name: 'Alex', device: 'TV' }), progress: first / (52 * 60) },
-          { title: 'The Long Field', value: `${clock(second)} / 118:00`, detail: t('demo.converting', { name: 'Sam', device: 'iPad' }), progress: second / (118 * 60) },
-          { title: 'Northern Light, S02 E03', value: t('demo.until', { time: '12:58' }), detail: t('demo.finished', { name: 'Alex' }) },
-        ])],
+        ['now', { ...list('2', t('demo.watching'), t('demo.outgoing', { speed: 34 }), [
+          { title: 'Northern Light, S02 E04', group: 'Alex', value: `${clock(first)} / 52:00`, detail: t('demo.direct', { name: 'Alex', device: 'TV' }), progress: first / (52 * 60) },
+          { title: 'The Long Field', group: 'Sam', value: `${clock(second)} / 118:00`, detail: t('demo.converting', { name: 'Sam', device: 'iPad' }), progress: second / (118 * 60) },
+          { title: 'Northern Light, S02 E03', group: 'Alex', value: t('demo.until', { time: '12:58' }), detail: t('demo.finished', { name: 'Alex' }) },
+        ]), filters: ['Alex', 'Sam'] } as Block],
         ['history', list('14', t('demo.thisWeek'), undefined, [
           { title: 'Harbour Office, S04 E01', value: 'Sam' }, { title: 'Paper Boats', value: 'Alex' }, { title: 'Late Train', value: 'Sam' },
+        ])],
+        ['people', list('2', t('demo.ofOnline', { count: 3 }), t('demo.hoursWatched'), [
+          { title: 'Alex', value: '11 h', progress: 1 }, { title: 'Sam', value: '6 h', progress: 0.55 }, { title: 'Robin', value: '3 h', progress: 0.27 },
         ])],
       ], { active: true }),
 
@@ -156,15 +169,36 @@ export class Demo implements Source {
         ['servers', list(String(online), t('demo.players'), t('demo.servers', { count: 2 - this.#stopped.size }), players.map(([id, name, count, ram]) =>
           this.#stopped.has(id)
             ? { title: name, detail: t('demo.stopped'), action: { id: `start:${id}`, label: t('action.start') } }
-            : { title: name, value: `${count} / 32`, detail: `${ram} RAM`, action: { id: `stop:${id}`, label: t('action.stop') } },
+            : { title: name, value: `${count} / 32`, detail: `${ram} RAM`, action: { id: `stop:${id}`, label: t('action.stop'), confirm: true, ask: t('demo.stopAnyway', { count }) } },
         ))],
+        ['players', { type: 'options', options: ([['session', [134, 111, 38, 12]], ['24', [201, 111, 96, 47]], ['168', [912, 640, 388, 151]]] as const).map(([span, minutes]) => ({
+          id: span, label: span === 'session' ? t('demo.session') : span === '24' ? t('demo.hours', { count: 24 }) : t('demo.days', { count: 7 }),
+          body: list(String(online), t('demo.players'), t('demo.servers', { count: 2 - this.#stopped.size }), ['Kestrel', 'Maple', 'Otter', 'Flint'].map((title, i) => ({ title, value: length(minutes[i]!) }))),
+        })) }],
       ], { active: online > 0 }),
 
       widget('router', 'Fritzbox', '#f2dc5a', 'x', ['w', 'l', 'x'], [
-        ['live', {
-          type: 'stacked', number: String(Math.round(points.at(-1)!.reduce((a, b) => a + b, 0))), unit: 'Mbit/s', sub: t('demo.split'),
-          series: DEVICES.map((d, i) => ({ name: d[0], color: d[1], now: Math.round(points.at(-1)![i]!) })), points,
+        ['speed', {
+          type: 'lines', lines: [points.map(total), points.map((p) => total(p) * 0.09 + 6)],
+          figures: [
+            { value: String(Math.round(total(points.at(-1)!))), unit: 'Mbit/s', label: t('demo.down') },
+            { value: String(Math.round(total(points.at(-1)!) * 0.09 + 6)), unit: 'Mbit/s', label: t('demo.up') }, { value: '34', unit: '', label: t('demo.devices') },
+          ],
         }],
+        ['live', { type: 'options', options: ([['down', 1], ['up', 0.1]] as const).map(([id, part]) => ({
+          id, label: t(`demo.${id}`),
+          body: {
+            type: 'stacked' as const, number: String(Math.round(total(points.at(-1)!) * part)), unit: 'Mbit/s', sub: t(id === 'down' ? 'demo.split' : 'demo.splitUp'),
+            series: DEVICES.map((d, i) => ({ name: d[0], color: d[1], now: Math.round(points.at(-1)![i]! * part) })), points: points.map((p) => p.map((v) => v * part)),
+          },
+        })) }],
+        ['top', { type: 'options', options: ([['1', [92, 51, 14, 4, 2]], ['24', [118, 331, 62, 19, 8]]] as const).map(([hours, gb]) => ({
+          id: hours, label: t('demo.hours', { count: hours }),
+          body: {
+            type: 'list' as const, number: String(total([...gb])), unit: 'GB', sub: t('demo.lastHours', { count: hours }),
+            rows: DEVICES.map((d, i) => ({ dot: d[1], title: d[0], value: `${gb[i]} GB`, progress: gb[i]! / Math.max(...gb), by: gb[i]! })).sort((x, y) => y.by - x.by).map(({ by: _, ...row }) => row),
+          },
+        })) }],
       ]),
 
       widget('ai', t('demo.aiLimits'), '#d9a27c', 'w', ['w', 'l'], [
@@ -181,13 +215,15 @@ export class Demo implements Source {
       ], this.#request ? { level: 'info', waiting: 1 } : {}),
 
       widget('bot', 'Chat bot', '#8fe0b0', 'w', small, [
-        ['recent', {
-          type: 'spark', number: this.#botDown ? '0' : String(Math.round(9 + 4 * wave(6, s))),
-          sub: this.#botDown ? t('demo.downSince', { time: '11:52' }) : t('demo.commands'),
-          action: this.#botDown ? { id: 'restart', label: t('action.restart') } : undefined,
-          points: Array.from({ length: 10 }, (_, i) => (this.#botDown ? 0 : clamp(0.5 + 0.4 * wave(6, i + s / 3)))),
-          from: t('demo.tenMinutesAgo'),
-        }],
+        ['recent', { type: 'options', options: ([[10, 10, 9], [60, 12, 40], [1440, 24, 120]] as const).map(([minutes, bars, high]) => {
+          const points = Array.from({ length: bars }, (_, i) => (this.#botDown && (minutes < 1440 || i > 20) ? 0 : Math.max(0, Math.round(high * (0.6 + 0.5 * wave(i + 2, i * 1.3 + (i === bars - 1 ? s / 9 : 0)))))));
+          const label = minutes < 60 ? `${minutes} min` : t('demo.hours', { count: minutes / 60 });
+          return { id: String(minutes), label, body: {
+            type: 'spark' as const, number: String(total(points)), sub: this.#botDown ? t('demo.downSince', { time: '11:52' }) : t('demo.commands'),
+            action: this.#botDown ? { id: 'restart', label: t('action.restart') } : undefined,
+            points, from: minutes < 60 ? t('demo.tenMinutesAgo') : t('demo.hoursAgo', { count: minutes / 60 }),
+          } };
+        }) }],
       ], this.#botDown ? { level: 'error' } : { active: true }),
 
       widget('agent', t('demo.codeAgent'), '#f39fcb', 's', small, [
@@ -227,6 +263,32 @@ export class Demo implements Source {
 
       widget('note', t('demo.note'), '#f2dc5a', 'w', ['w', 'l'], [
         ['note', { type: 'list', note: 'Swap the oldest drive in March.\nAsk Sam about the tunnel.', rows: [] }],
+      ]),
+
+      widget('pc', 'Desktop', '#9fd0ff', 'w', ['w', 'l'], [
+        ['system', { type: 'system', bays: [], foot: 'Arch Linux', gauges: [
+          { label: t('gauge.cpu'), value: String(Math.round(22 + 9 * wave(5, s))), unit: '%', progress: 0.22 }, { label: t('gauge.ram'), value: '14.2', unit: '/ 32', progress: 0.44 },
+          { label: t('gauge.gpu'), value: String(Math.round(18 + 6 * wave(7, s))), unit: '%', progress: 0.18 }, { label: t('gauge.temperature'), value: '49', unit: '°C', progress: 0.49 },
+        ] }],
+      ]),
+
+      widget('server', t('demo.server'), '#8ac1ff', 'w', ['w', 'l'], [
+        ['system', { type: 'system', bays: [], foot: t('demo.uptime', { days: 41 }), gauges: [
+          { label: t('gauge.cpu'), value: String(Math.round(12 + 5 * wave(9, s))), unit: '%', progress: 0.12 }, { label: t('gauge.ram'), value: '3.1', unit: '/ 8', progress: 0.39 },
+          { label: t('gauge.disk'), value: '61', unit: '%', progress: 0.61 }, { label: t('gauge.traffic'), value: '1.4', unit: 'TB', progress: 0.07 },
+        ] }],
+      ]),
+
+      widget('updates', t('widget.updates'), '#d3d1ca', 's', small, [
+        ['ready', list('3', t('updates.new'), t('updates.ready'), [{ title: 'Jellyfin' }, { title: 'Radarr' }, { title: 'Nextcloud' }])],
+      ]),
+
+      widget('sites', t('demo.sites'), '#ffb27a', 'w', small, [
+        ['ready', list('3 / 3', '', t('demo.reachable'), [['media.example.net', 41], ['files.example.net', 63], ['photos.example.net', 88]].map(([title, ms], i) => ({ title: String(title), value: `${Math.round(Number(ms) * (1 + 0.08 * wave(i, s)))} ms` })))],
+      ]),
+
+      widget('vault', 'Vaultwarden', '#8ac1ff', 's', small, [
+        ['now', list('312', t('demo.items'), t('demo.users', { count: 3 }), [{ title: 'Alex', value: '204' }, { title: 'Sam', value: '96' }, { title: 'Robin', value: '12' }])],
       ]),
 
       widget('dns', 'Pi-hole', '#ffa098', 's', small, [

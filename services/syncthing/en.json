@@ -12,5 +12,7 @@
   "connected": "connected",
   "away": "away",
   "problem": "Syncthing has a problem",
-  "problemText": "Folder {name} reports an error"
+  "problemText": "Folder {name} reports an error",
+  "lastChange": "last change, {count} of {total} in sync",
+  "rescan": "Rescan"
 }

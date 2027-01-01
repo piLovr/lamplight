@@ -91,6 +91,11 @@ test('the agent needs its token, and its report reaches the dashboard', async ()
   const headers = { authorization: 'Bearer agent-secret' };
   assert.equal((await app.inject({ method: 'POST', url: '/api/agent/report', payload: report, headers })).statusCode, 200);
 
+  // An agent that is newer than the server may send more; what is known still has to be right.
+  const newer = { ...report, later: 1, containers: [{ ...report.containers[0], later: 'x' }] };
+  assert.equal((await app.inject({ method: 'POST', url: '/api/agent/report', payload: newer, headers })).statusCode, 200);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/agent/report', payload: { ...report, cpus: 'many' }, headers })).statusCode, 400);
+
   const state = (await app.inject({ url: '/api/state', cookies })).json();
   assert.equal(state.tasks.containers[0].title, 'Jellyfin');
   assert.equal(state.attention[0].id, 'abc');
@@ -105,4 +110,9 @@ test('logos are served, and nothing else by that route', async () => {
   const app = await start();
   assert.equal((await app.inject('/logos/jellyfin')).headers['content-type'], 'image/svg+xml');
   assert.equal((await app.inject('/logos/..%2F..%2Fpackage.json')).statusCode, 404);
+});
+
+test('looking for open ports needs a login and takes no target', async () => {
+  const app = await start();
+  assert.equal((await app.inject({ method: 'POST', url: '/api/scan' })).statusCode, 401);
 });

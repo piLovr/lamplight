@@ -1,8 +1,9 @@
 // Further machines: a rented server, a PC. Each pairs once with a short-lived
 // code and from then on has a token of its own.
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
-import type { AgentReport, Attention, ContainerAction, Limit, Machine, MachineKind, Row, Text, Widget } from '@lamplight/schema';
+import type { AgentReport, Attention, ContainerAction, Limit, Machine, MachineKind, Row, Widget } from '@lamplight/schema';
 import type { Service } from './catalog.ts';
+import { cpuGauge, gauge, gigabytes, networkGauge, ramGauge, running, t, temperatureGauge } from './gauges.ts';
 import { topRows } from './host.ts';
 import { Hub } from './hub.ts';
 import type { Library } from './library.ts';
@@ -24,8 +25,12 @@ interface Saved {
   hash: string;
 }
 
+interface Traffic {
+  month: string;
+  bytes: number;
+}
+
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
-const t = (key: string, params: Record<string, string | number> = {}): Text => ({ t: key, ...params });
 
 export class Machines {
   #store: Store;
@@ -33,6 +38,7 @@ export class Machines {
   #library?: Library;
   #hubs = new Map<string, Hub>();
   #last = new Map<string, { at: number; report: AgentReport; address?: string }>();
+  #traffic = new Map<string, Traffic & { saved: number }>();
   #codes = new Map<string, number>();
   #wrong = 0;
   #watchers = 0;
@@ -81,7 +87,8 @@ export class Machines {
     this.#store.set('machines', this.#saved().filter((m) => m.id !== id));
     this.#unwatch.get(id)?.forEach((done) => done());
     this.#hubs.get(id)?.close();
-    for (const map of [this.#hubs, this.#last, this.#unwatch]) map.delete(id);
+    for (const map of [this.#hubs, this.#last, this.#unwatch, this.#traffic]) map.delete(id);
+    this.#store.set(`traffic.${id}`, undefined);
   }
 
   rename(id: string, name: string): boolean {
@@ -104,7 +111,22 @@ export class Machines {
 
   report(id: string, report: AgentReport, now = Date.now(), from = ''): void {
     this.hub(id).report(report, now);
+    const before = this.#last.get(id)?.at ?? now;
+    if (report.system) this.#count(id, report.system.net * Math.min(OFFLINE, now - before) / 1000, now);
     this.#last.set(id, { at: now, report, address: reachable(from) });
+  }
+
+  /** Adds up what went through the network this month. Saved every few minutes, since a disk has better things to do. */
+  #count(id: string, bytes: number, now: number): void {
+    const month = new Date(now).toISOString().slice(0, 7);
+    let traffic = this.#traffic.get(id) ?? { ...(this.#store.get<Traffic>(`traffic.${id}`) ?? { month, bytes: 0 }), saved: now };
+    if (traffic.month !== month) traffic = { month, bytes: 0, saved: 0 };
+    traffic.bytes += bytes;
+    if (now - traffic.saved > 300_000) {
+      traffic.saved = now;
+      this.#store.set(`traffic.${id}`, { month, bytes: Math.round(traffic.bytes) });
+    }
+    this.#traffic.set(id, traffic);
   }
 
   /** Someone has the page open. */
@@ -117,6 +139,7 @@ export class Machines {
     };
   }
 
+  /** The machine a container runs on, asked to do something with it. */
   command(id: string, action: ContainerAction): boolean {
     return [...this.#hubs.values()].some((hub) => hub.command(id, action));
   }
@@ -156,12 +179,13 @@ export class Machines {
       .filter((m) => m.kind === 'server' && m.seen && !m.online)
       .map((m): Attention => ({ id: `machine.${m.id}`, level: 'error', title: t('alert.machine', { name: m.name }), text: t('alert.machineText'), actions: [] }))
       .concat(this.list(now).flatMap((m) => (m.tasks?.containers ?? []).filter((c) => c.unhealthy).map((c): Attention => ({
-        id: c.id, level: 'error', title: t('alert.notResponding', { name: `${c.title} (${m.name})` }), text: t('alert.failsHealth'), actions: [],
+        id: c.id, level: 'error', title: t('alert.notResponding', { name: `${c.title} (${m.name})` }), text: t('alert.failsHealth'), container: c.key,
+        actions: [{ id: `restart:${c.id}`, label: t('action.restart') }],
       }))));
   }
 
   widgets(now = Date.now()): Widget[] {
-    const out = this.list(now).map((m) => machineWidget(m));
+    const out = this.list(now).map((m) => machineWidget(m, this.#traffic.get(m.id)?.bytes));
     const limits = this.limits();
     if (limits.length) out.push(limitsWidget(limits, now));
     return out;
@@ -178,25 +202,27 @@ export function reachable(from: string): string | undefined {
   return ip.includes(':') ? `[${ip}]` : ip;
 }
 
-const gigabytes = (n: number) => (n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : `${(n / 1e9).toFixed(n < 1e10 ? 1 : 0)} GB`);
-
-export function machineWidget(m: Machine): Widget {
-  const rows: Row[] = [];
+export function machineWidget(m: Machine, traffic?: number): Widget {
   const s = m.system;
-  if (s) {
-    if (s.memory) rows.push({ title: t('machine.memory'), value: `${gigabytes(s.used)} / ${gigabytes(s.memory)}`, progress: s.used / s.memory });
-    for (const d of s.disks) if (d.total) rows.push({ title: d.path, value: `${Math.round((d.used / d.total) * 100)}%`, progress: d.used / d.total });
-    rows.push({ title: t('machine.network'), value: `${((s.net * 8) / 1e6).toFixed(1)} Mbit/s` });
-  }
+  const root = s?.disks.find((d) => d.total);
+  const gauges = s && [
+    cpuGauge(s.cpu), ...(s.memory ? [ramGauge(s.used, s.memory)] : []),
+    ...(s.gpu !== undefined ? [gauge('gauge.gpu', String(Math.round(s.gpu)), '%', s.gpu / 100)] : []),
+    ...(s.temperature ? [temperatureGauge(s.temperature)] : []),
+    ...(m.kind === 'server' && root ? [gauge('gauge.disk', String(Math.round((root.used / root.total) * 100)), '%', root.used / root.total)] : []),
+    // Most rented servers come with a few terabytes a month, so the bar ends at ten.
+    m.kind === 'server' && traffic !== undefined ? gauge('gauge.traffic', (traffic / 1e12 >= 0.1 ? traffic / 1e12 : traffic / 1e9).toFixed(1), traffic / 1e12 >= 0.1 ? 'TB' : 'GB', traffic / 1e13) : networkGauge(s.net),
+  ].slice(0, 4);
+  const up = running(s);
   return {
     id: `machine.${m.id}`, title: m.name, color: '#b9c7d6', active: !!s && s.cpu > 50, size: 'w', sizes: ['s', 'w', 'l', 'x'],
     ...(!m.online && m.kind === 'server' && m.seen ? { level: 'error' as const } : {}),
     views: [
       {
         id: 'system', label: t('view.system'),
-        body: s
-          ? { type: 'list' as const, number: `${Math.round(s.cpu)}%`, sub: t('machine.cpu'), rows }
-          : { type: 'list' as const, sub: t(m.seen ? 'machine.off' : 'machine.waiting'), rows },
+        body: gauges
+          ? { type: 'system' as const, bays: [], gauges, foot: s.os ?? up ?? '' }
+          : { type: 'list' as const, sub: t(m.seen ? 'machine.off' : 'machine.waiting'), rows: [] },
       },
       ...(m.tasks ? [{ id: 'top', label: t('view.top'), body: { type: 'list' as const, rows: topRows(m.tasks) } }] : []),
       ...(s?.disks.length ? [{
@@ -210,13 +236,6 @@ export function machineWidget(m: Machine): Widget {
   };
 }
 
-/** "in 3 h" rather than a clock time: the server does not know the viewer's time zone. */
-function until(seconds: number): Text {
-  if (seconds >= 2 * 86_400) return t('limit.inDays', { count: Math.round(seconds / 86_400) });
-  if (seconds >= 3600) return t('limit.inHours', { count: Math.round(seconds / 3600) });
-  return t('limit.inMinutes', { count: Math.max(1, Math.round(seconds / 60)) });
-}
-
 export function limitsWidget(limits: Limit[], now = Date.now()): Widget {
   const rows: Row[] = limits.map((l) => {
     // A window that has reset since it was measured is empty again.
@@ -225,14 +244,14 @@ export function limitsWidget(limits: Limit[], now = Date.now()): Widget {
     const age = now / 1000 - l.at;
     return {
       title: t(l.window >= 40_000 ? 'limit.ofMonth' : l.window >= 10_000 ? 'limit.ofWeek' : 'limit.ofShort', { tool: l.tool, count: Math.round(l.window / (l.window >= 1440 ? 1440 : 60)) }),
-      value: `${Math.round(percent)}%`, progress: Math.min(1, percent / 100),
-      ...(age > 3600 ? { detail: t('limit.old', { hours: Math.round(age / 3600) }) } : !over && l.resets ? { detail: until(l.resets - now / 1000) } : {}),
+      value: !over && l.resets ? t('limit.resets', { percent: Math.round(percent), when: { at: l.resets * 1000 } }) : `${Math.round(percent)}%`, progress: Math.min(1, percent / 100),
+      ...(age > 3600 ? { detail: t('limit.old', { hours: Math.round(age / 3600) }) } : {}),
     };
   });
   const worst = rows.reduce((a, b) => (b.progress! > a.progress! ? b : a));
   return {
     id: 'limits', title: t('widget.limits'), color: '#f7a974', active: false, size: 'w', sizes: ['s', 'w', 'l', 'x'],
     ...(worst.progress! >= 0.9 ? { level: 'warning' as const } : {}),
-    views: [{ id: 'limits', label: t('view.status'), body: { type: 'list', number: worst.value, sub: worst.title, rows } }],
+    views: [{ id: 'limits', label: t('view.status'), body: { type: 'list', number: `${Math.round(worst.progress! * 100)}%`, sub: worst.title, rows, brief: true } }],
   };
 }

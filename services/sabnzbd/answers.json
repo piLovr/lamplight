@@ -10,6 +10,25 @@
           "sizeleft": "2.3 GB",
           "percentage": "40"
         }
+      ],
+      "speedlimit_abs": "62914560"
+    },
+    "history": {
+      "slots": [
+        {
+          "name": "Paper Boats",
+          "size": "6.2 GB",
+          "bytes": 6200000000,
+          "status": "Completed",
+          "completed": 1798600000
+        },
+        {
+          "name": "Late Train",
+          "size": "1 GB",
+          "bytes": 1000000000,
+          "status": "Completed",
+          "completed": 1700000000
+        }
       ]
     }
   }

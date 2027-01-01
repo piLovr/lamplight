@@ -10,6 +10,8 @@ type Tab = 'services' | IconSet;
 interface Props {
   services: Tasks['library'];
   chosen?: string;
+  /** Only pictures of one's own, to add or to choose again. */
+  own?: boolean;
   onPick: (id: string, logo: string) => void;
 }
 
@@ -22,8 +24,8 @@ const base64 = (file: File) =>
   });
 
 /** Searches the logos of the services, all brands, symbols, or adds an own picture. */
-export function IconPicker({ services, chosen, onPick }: Props) {
-  const [tab, setTab] = useState<Tab>('services');
+export function IconPicker({ services, chosen, own, onPick }: Props) {
+  const [tab, setTab] = useState<Tab>(own ? 'own' : 'services');
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ total: number; icons: IconChoice[] }>({ total: 0, icons: [] });
   const [link, setLink] = useState('');
@@ -54,17 +56,17 @@ export function IconPicker({ services, chosen, onPick }: Props) {
 
   return (
     <div className="picker">
-      <div className="chips">
-        {(['services', 'brand', 'mdi', 'own'] as const).map((x) => (
+      {!own && <div className="chips">
+        {(['services', 'brand', 'mdi'] as const).map((x) => (
           <button type="button" key={x} className="chip" data-on={tab === x ? '1' : '0'} aria-pressed={tab === x} onClick={() => { setTab(x); setFound({ total: 0, icons: [] }); }}>
             {t(`editor.set.${x}`)}
           </button>
         ))}
-      </div>
-      <input
+      </div>}
+      {(tab !== 'own' || found.total > 12) && <input
         className="fld" aria-label={t('editor.search')} placeholder={t('editor.search')} value={query}
         onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-      />
+      />}
       {tab === 'own' && (
         <>
           <label>

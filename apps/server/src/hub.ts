@@ -20,6 +20,7 @@ export class Hub {
   #commands: AgentCommand[] = [];
   #wake = new Set<() => void>();
   #watchers = 0;
+  #looked = 0;
 
   /** Tells the containers of one machine from those of another. */
   #host?: string;
@@ -44,6 +45,8 @@ export class Hub {
     return {
       cpus: this.#report.cpus,
       memory: this.#report.memory,
+      system: this.#report.system,
+      checked: this.#report.checked,
       programs: this.#report.processes,
       containers: resolve(this.#report.containers, this.#catalog, this.overrides(), this.#history, this.#library, this.#host),
       library: this.#catalog.filter((s) => s.logo).map((s) => ({ id: s.id, name: s.name, logo: logoUrl(s)! })),
@@ -75,6 +78,20 @@ export class Hub {
     this.#commands.push({ id, action });
     this.#notify();
     return true;
+  }
+
+  /** Asks for newer images; the answer comes with a later report. */
+  look(now = Date.now()): boolean {
+    if (!this.#report) return false;
+    this.#looked = now;
+    this.#commands.push({ action: 'updates', id: '' });
+    this.#notify();
+    return true;
+  }
+
+  /** Whether the last look is so long ago that it is time for another. */
+  outdated(now = Date.now()): boolean {
+    return !!this.#report && now - Math.max(this.#looked, this.#report.checked ?? 0) > 12 * 3_600_000;
   }
 
   #notify(): void {

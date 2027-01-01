@@ -4,7 +4,11 @@
       "data": {
         "nextcloud": {
           "system": {
-            "freespace": 250000000000.0
+            "freespace": 250000000000.0,
+            "version": "31.0.1",
+            "update": {
+              "available": false
+            }
           },
           "storage": {
             "num_users": 3,
@@ -12,7 +16,26 @@
           }
         },
         "activeUsers": {
-          "last5minutes": 1
+          "last5minutes": 1,
+          "last24hours": 2
+        }
+      }
+    }
+  },
+  "/ocs/v2.php/cloud/users/details": {
+    "ocs": {
+      "data": {
+        "users": {
+          "alex": {
+            "quota": {
+              "used": 100000000000.0
+            }
+          },
+          "sam": {
+            "quota": {
+              "used": 86000000000.0
+            }
+          }
         }
       }
     }

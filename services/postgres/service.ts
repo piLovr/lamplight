@@ -1,4 +1,4 @@
-import type { Connector, Socket } from '../../packages/schema/src/connector.ts';
+import type { Connector, Context, Socket } from '../../packages/schema/src/connector.ts';
 
 /** "name" or "name:port". */
 const address = (host: string, usual: number) => {
@@ -79,20 +79,52 @@ async function query(socket: Socket, sql: string): Promise<string[][]> {
   }
 }
 
+const short = (n: number, t: Context['t']) => (n >= 1e6 ? { number: (n / 1e6).toFixed(1), unit: t('millionRows') } : { number: n, unit: t('rows') });
+
+interface Table { name: string; rows: number }
+
+/** Tables can only be seen from inside their database, so each is signed in to, once every five minutes. The row counts are the server's own estimates. */
+async function biggest({ socket, fields, memory, now }: Context, databases: string[]): Promise<Table[]> {
+  const cached = memory.tables as { at: number; tables: Table[] } | undefined;
+  if (cached && now - cached.at < 300_000) return cached.tables;
+  const tables: Table[] = [];
+  for (const name of databases.slice(0, 15)) {
+    const line = await socket(...address(fields.host!, 5432)).catch(() => undefined);
+    if (!line) continue;
+    try {
+      await signIn(line, fields.user!, fields.password!, name);
+      for (const [table, rows] of await query(line, 'SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY 2 DESC LIMIT 200')) tables.push({ name: `${name}.${table}`, rows: Number(rows) });
+    } catch { /* not allowed in there */ } finally {
+      line.close();
+    }
+  }
+  tables.sort((a, b) => b.rows - a.rows);
+  memory.tables = { at: now, tables };
+  return tables;
+}
+
 export const connector: Connector = {
   fields: [{ id: 'host' }, { id: 'user' }, { id: 'password', secret: true }, { id: 'database', optional: true }],
   size: 'w',
   sizes: ['s', 'w', 'l'],
-  async poll({ socket, fields, t }) {
+  async poll(context) {
+    const { socket, fields, t } = context;
     const line = await socket(...address(fields.host!, 5432));
     try {
       await signIn(line, fields.user!, fields.password!, fields.database || 'postgres');
       const sizes = await query(line, 'SELECT datname, pg_database_size(datname) FROM pg_database WHERE NOT datistemplate AND has_database_privilege(datname, \'CONNECT\') ORDER BY 2 DESC');
       const [[connections = '0'] = []] = await query(line, 'SELECT count(*) FROM pg_stat_activity WHERE datname IS NOT NULL');
       const total = sizes.reduce((sum, [, size]) => sum + Number(size), 0);
+      const tables = await biggest(context, sizes.map(([name]) => name!));
       return {
         active: false,
         views: [{
+          id: 'tables', label: t('tables'),
+          body: {
+            type: 'list', ...short(tables.reduce((n, x) => n + x.rows, 0), t), sub: t('inDatabases', { count: sizes.length, size: `${(total / 1e6).toFixed(0)} MB` }),
+            rows: tables.slice(0, 12).map((x) => ({ title: x.name, value: x.rows })),
+          },
+        }, {
           id: 'databases', label: t('databases'),
           body: {
             type: 'list', number: `${(total / 1e6).toFixed(0)} MB`, sub: t('connections', { count: Number(connections) }),

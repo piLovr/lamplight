@@ -12,12 +12,37 @@
         },
         "requestedBy": {
           "displayName": "Alex"
-        }
+        },
+        "createdAt": "2026-12-30T10:00:00Z"
       }
     ]
   },
   "/api/v1/movie/42": {
-    "title": "The Last Ferry"
+    "title": "The Last Ferry",
+    "posterPath": "/ferry.jpg",
+    "runtime": 104,
+    "releaseDate": "2026-03-01",
+    "genres": [
+      {
+        "name": "Drama"
+      }
+    ]
   },
-  "/api/v1/request/7/approve": {}
+  "/api/v1/request/7/approve": {},
+  "/api/v1/service/radarr": [
+    {
+      "id": 0,
+      "name": "Radarr",
+      "isDefault": true,
+      "activeDirectory": "/media/films"
+    }
+  ],
+  "/api/v1/service/radarr/0": {
+    "rootFolders": [
+      {
+        "path": "/media/films",
+        "freeSpace": 5800000000000.0
+      }
+    ]
+  }
 }

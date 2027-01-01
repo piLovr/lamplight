@@ -5,5 +5,7 @@
   "switches": "Schalter",
   "on": "an",
   "turnOn": "Einschalten",
-  "turnOff": "Ausschalten"
+  "turnOff": "Ausschalten",
+  "off": "aus",
+  "humidity": "{name}, {percent} % Luftfeuchte"
 }

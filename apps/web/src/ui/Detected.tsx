@@ -1,49 +1,66 @@
 import type { Container, Machine, ServiceList } from '@lamplight/schema';
 import { useState } from 'react';
-import { found, likelyPort, places } from '../found.ts';
+import { HOST, likelyPort, places } from '../found.ts';
+import type { Found } from '../found.ts';
 import { t } from '../i18n.ts';
+import { Choices } from './Choices.tsx';
 import { Icon } from './Icon.tsx';
 
 interface Props {
   containers: Container[];
   machines: Machine[];
   list: ServiceList;
-  onOpen: (service: string, key: string) => void;
+  /** What can be connected right away. */
+  ready: Found[];
+  onOpen: (service: string, key: string, address?: string) => void;
+  /** Puts another widget of a connected service on the overview; missing for one with a single view. */
+  again: (connection: string) => (() => void) | undefined;
 }
 
 const TABS = ['ready', 'none', 'on'] as const;
 
 /** Everything that was recognised, by whether a widget waits, runs or does not exist yet. */
-export function Detected({ containers, machines, list, onOpen }: Props) {
+export function Detected({ containers, machines, list, ready, onOpen, again }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('ready');
   const service = (id?: string) => list.available.find((s) => s.id === id);
-  const all = places(containers, machines).flatMap((p) => p.containers.map((c) => ({ ...c, where: p.name })));
-  const row = (key: string, name: string, logo: string | undefined, by: string, port: number | undefined, id?: string) => ({ key, name, logo, by, port, id });
-  const of = (c: (typeof all)[number]) => row(c.key, c.where ? `${c.title} (${c.where})` : c.title, c.logo, c.image.split('@')[0]!, likelyPort(c, service(c.known)?.port), undefined);
-  const rows = {
-    ready: found(places(containers, machines), list).map((f) => ({ ...of(all.find((c) => c.key === f.key)!), id: f.service })),
-    none: all.filter((c) => !service(c.known)).map(of),
-    on: list.connected.map((c) => row(c.id, c.name, service(c.service)?.logo, service(c.service)?.name ?? c.service, Number(URL.parse(c.address ?? '')?.port) || undefined)),
+  const all = places(containers, machines).flatMap((p) => p.containers.map((c) => ({ ...c, where: p.name, host: p.address })));
+  const title = (c: (typeof all)[number]) => (c.where ? `${c.title} (${c.where})` : c.title);
+  const image = (c: (typeof all)[number]) => c.image.split('@')[0]!.replace(/^(ghcr|lscr|docker)\.io\//, '').replace(/:[^/]*$/, '');
+  type Line = { key: string; name: string; logo?: string; by: string; port?: number; label: string; run: () => void };
+  const rows: Record<(typeof TABS)[number], Line[]> = {
+    ready: ready.map((f) => {
+      const c = all.find((x) => x.key === f.key);
+      const port = c ? likelyPort(c, service(f.service)?.port) : Number(f.key.split(':').at(-1));
+      return { key: f.key, name: f.name, logo: c?.logo ?? service(f.service)?.logo, by: c ? image(c) : t('detected.port'), port, label: t('detected.add'), run: () => onOpen(f.service, f.key, f.address) };
+    }),
+    none: all.filter((c) => !service(c.known)).map((c) => {
+      const port = likelyPort(c);
+      const reach = port && c.host ? `http://${c.host}:${port}` : c.host === HOST ? `http://${c.name}` : '';
+      return { key: c.key, name: title(c), logo: c.logo, by: image(c), port, label: t('detected.setUp'), run: () => onOpen('app', c.key, reach) };
+    }),
+    on: list.connected.map((c) => {
+      const more = again(c.id);
+      return {
+        key: c.id, name: c.name, logo: service(c.service)?.logo, by: service(c.service)?.name ?? c.service, port: Number(URL.parse(c.address ?? '')?.port) || undefined,
+        label: t(more ? 'detected.again' : 'detected.show'), run: more ?? (() => void (location.hash = 'overview')),
+      };
+    }),
   };
 
   return (
     <section className="pn">
-      <div className="row-line">
+      <div className="row-line center">
         <h2 className="h2">{t('detected.title')}</h2>
-        <div className="chips">
-          {TABS.map((x) => (
-            <button key={x} className="chip" data-on={x === tab ? '1' : '0'} aria-pressed={x === tab} onClick={() => setTab(x)}>{t(`detected.${x}`)} {rows[x].length}</button>
-          ))}
-        </div>
+        <Choices label={t('detected.title')} list={TABS} chosen={tab} text={(x) => `${t(`detected.${x}`)} ${rows[x].length}`} onPick={setTab} />
       </div>
-      <p className="mu sm">{t(`detected.${tab}.hint`)}</p>
+      <p className="mu">{t(`detected.${tab}.hint`)}</p>
+      <div className="detected head mu"><span>{t('detected.service')}</span><span className="by">{t('detected.by')}</span><span className="port">{t('tasks.port')}</span><span className="go" /></div>
       {rows[tab].map((r) => (
-        <div key={r.key} className="connected detected">
-          <Icon name={r.name} logo={r.logo} mode="logo" />
-          <span className="el name">{r.name}</span>
-          <span className="mu sm el by">{r.by}</span>
-          <span className="mu sm">{r.port ?? ''}</span>
-          {r.id && <button className="b s" aria-label={`${t('services.save')} ${r.name}`} onClick={() => onOpen(r.id!, r.key)}>{t('services.save')}</button>}
+        <div key={r.key} className="detected">
+          <span className="name"><Icon name={r.name} logo={r.logo} mode="logo" /><span className="el">{r.name}</span></span>
+          <span className="mu el by">{r.by}</span>
+          <span className="port">{r.port ?? '–'}</span>
+          <span className="go"><button className="b s" aria-label={`${r.label} ${r.name}`} onClick={r.run}>{r.label}</button></span>
         </div>
       ))}
     </section>

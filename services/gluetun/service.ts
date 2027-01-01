@@ -4,7 +4,7 @@ export const connector: Connector = {
   fields: [{ id: 'url' }, { id: 'apiKey', secret: true, optional: true }],
   size: 's',
   sizes: ['s', 'w'],
-  async poll({ json, fields, t }) {
+  async poll({ json, fields, t, behind }) {
     const request = fields.apiKey ? { headers: { 'X-API-Key': fields.apiKey } } : {};
     const [vpn, ip] = await Promise.all([
       json<{ status: string }>('/v1/vpn/status', request),
@@ -17,10 +17,18 @@ export const connector: Connector = {
       views: [{
         id: 'vpn', label: 'VPN',
         body: {
-          type: 'list', number: t(up ? 'on' : 'off'), sub: ip.country ?? '',
-          rows: [{ title: t('ip'), value: ip.public_ip || '–' }, ...(ip.city ? [{ title: t('city'), value: ip.city }] : [])],
+          type: 'list', number: t(up ? 'on' : 'off'), sub: up && (ip.city || ip.country) ? t('leaving', { place: ip.city || ip.country! }) : '',
+          ...(up ? { action: { id: 'renew', label: t('renew'), confirm: true } } : {}),
+          rows: [...(behind.length ? [{ title: t('protects'), value: behind.join(', ') }] : []), { title: t('ip'), value: ip.public_ip || '–' }, ...(ip.country ? [{ title: t('country'), value: ip.country }] : [])],
         },
       }],
     };
+  },
+  // Gluetun picks a server anew whenever the VPN starts.
+  async act({ json, fields }, action) {
+    if (action !== 'renew') throw new Error('unknown action');
+    const set = (status: string) => json('/v1/vpn/status', { method: 'PUT', body: { status }, ...(fields.apiKey ? { headers: { 'X-API-Key': fields.apiKey } } : {}) });
+    await set('stopped');
+    await set('running');
   },
 };

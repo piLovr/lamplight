@@ -3,8 +3,10 @@
   "apiKey": "API key",
   "help": "The API key is in Prowlarr under Settings, General, Security. The address is the one you open in the browser, such as http://192.0.2.10:9696.",
   "indexers": "Indexers",
-  "of": "of {total} indexers work",
   "failing": "failing",
   "fine": "fine",
-  "problem": "Prowlarr needs a look"
+  "problem": "Prowlarr needs a look",
+  "answer": "indexers answer",
+  "test": "Test all",
+  "searches": "Searches in 24 h"
 }

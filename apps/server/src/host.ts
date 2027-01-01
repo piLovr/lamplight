@@ -1,10 +1,9 @@
 // Widgets about the machine Lamplight runs on, from what the agent and the checks already know.
-import type { Row, Storage, Tasks, Text, Uptime, VolumeInfo, Widget } from '@lamplight/schema';
+import type { Row, Storage, Tasks, Uptime, VolumeInfo, Widget } from '@lamplight/schema';
+import { cpuGauge, gauge, gigabytes, networkGauge, ramGauge, running, t, temperatureGauge } from './gauges.ts';
 
-const t = (key: string, params: Record<string, string | number> = {}): Text => ({ t: key, ...params });
-const gigabytes = (n: number) => (n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : `${(n / 1e9).toFixed(n < 1e10 ? 1 : 0)} GB`);
-const ago = (seconds: number) =>
-  seconds < 3600 ? t('ago.minutes', { count: Math.max(1, Math.round(seconds / 60)) }) : t('ago.hours', { count: Math.round(seconds / 3600) });
+/** Quiet for this long, a drive counts as resting. */
+const REST = 180;
 
 /** The programs that use the most memory, containers and others alike. */
 export function topRows(tasks: Tasks): Row[] {
@@ -16,14 +15,15 @@ export function topRows(tasks: Tasks): Row[] {
 
 export function hostWidget(name: string | undefined, tasks: Tasks, volumes: VolumeInfo[], drives: Omit<Storage, 'now'>): Widget {
   const all = [...tasks.containers, ...(tasks.programs ?? [])];
-  const cpu = Math.min(100, all.reduce((n, c) => n + c.cpu, 0));
-  const ram = all.reduce((n, c) => n + c.ram, 0);
-  const net = (tasks.containers.reduce((n, c) => n + c.net, 0) * 8) / 1e6;
+  const system = tasks.system;
+  const cpu = system?.cpu ?? Math.min(100, all.reduce((n, c) => n + c.cpu, 0));
+  const ram = system?.used ?? all.reduce((n, c) => n + c.ram, 0);
+  const net = system?.net ?? tasks.containers.reduce((n, c) => n + c.net, 0);
   const disk = tasks.containers.reduce((n, c) => n + c.disk, 0) / 1e6;
-  const gauge = (label: string, value: string, unit: string, progress: number) => ({ label: t(label), value, unit, progress });
-  // Drive temperatures are left out: reading them would wake a sleeping drive.
+  // Spinning drives have no temperature here: reading it would wake a sleeping one.
   const bays = volumes.flatMap((v) => v.disks.map((d) => ({
     label: d.rotational ? 'HDD' : 'SSD', kind: d.rotational ? ('hdd' as const) : ('ssd' as const), fill: v.total ? v.used / v.total : 0,
+    ...(system?.ssds?.[d.name] ? { temperature: Math.round(system.ssds[d.name]!) } : {}),
   })));
   const wakes = drives.disks.flatMap((d) => d.wakes).sort((a, b) => b.at - a.at);
   const free = volumes.reduce((n, v) => n + v.total - v.used, 0);
@@ -33,29 +33,35 @@ export function hostWidget(name: string | undefined, tasks: Tasks, volumes: Volu
       body: {
         type: 'system', bays,
         gauges: [
-          gauge('gauge.cpu', String(Math.round(cpu)), '%', cpu / 100),
-          gauge('gauge.ram', (ram / 1e9).toFixed(1), `/ ${Math.round(tasks.memory / 1e9)}`, tasks.memory ? ram / tasks.memory : 0),
-          gauge('gauge.network', String(Math.round(net)), 'Mbit/s', net / 1000),
-          gauge('gauge.disk', disk.toFixed(1), 'MB/s', disk / 200),
+          cpuGauge(cpu), ramGauge(ram, tasks.memory),
+          system?.temperature ? temperatureGauge(system.temperature) : gauge('gauge.disk', disk.toFixed(1), 'MB/s', disk / 200),
+          networkGauge(net),
         ],
-        foot: t('host.containers', { count: tasks.containers.length }),
+        foot: running(system) ?? t('host.containers', { count: tasks.containers.length }),
       },
     },
     { id: 'top', label: t('view.top'), body: { type: 'list', rows: topRows(tasks) } },
   ];
   if (volumes.length) {
+    const spinning = new Set(volumes.flatMap((v) => v.disks.filter((d) => d.rotational).map((d) => d.name)));
+    // Without spinning drives, all of them are meant.
+    const meant = drives.disks.filter((d) => !spinning.size || spinning.has(d.name));
+    const last = meant.flatMap((d) => d.busy).sort((a, b) => b.to - a.to)[0];
+    const awake = !!last && drives.to - last.to < REST;
     views.push(
       {
         id: 'drives', label: t('view.drives'),
         body: {
-          type: 'list', number: String(drives.wakers.reduce((n, w) => n + w.count, 0)), sub: t('host.wakes'),
-          rows: wakes.slice(0, 8).map((w) => ({ title: w.who, value: ago(drives.to - w.at), detail: w.causes[0]?.path })),
+          type: 'list', number: t(awake ? 'host.awake' : 'host.quiet'),
+          sub: last ? t(spinning.size ? 'host.hddsSince' : 'host.drivesSince', { time: { at: (awake ? last.from : last.to) * 1000, clock: true } }) : t('host.noAccess'),
+          action: { id: 'history', label: t('host.history'), href: '#storage' },
+          rows: wakes.slice(0, 8).map((w) => ({ title: w.who, value: { at: w.at * 1000, clock: true }, detail: w.causes[0]?.path })),
         },
       },
       {
         id: 'space', label: t('view.space'),
         body: {
-          type: 'list', number: gigabytes(free), sub: t('host.free'),
+          type: 'list', number: gigabytes(free), sub: t('host.freeOf', { total: gigabytes(volumes.reduce((n, v) => n + v.total, 0)) }),
           rows: volumes.map((v) => ({ title: v.name, value: `${gigabytes(v.used)} / ${gigabytes(v.total)}`, progress: v.total ? v.used / v.total : 0 })),
         },
       },
@@ -75,7 +81,8 @@ export function uptimeWidget(uptime: Uptime): Widget | undefined {
     views: [{
       id: 'status', label: t('view.status'),
       body: {
-        type: 'list', number: average.toFixed(2), unit: '%', sub: t('uptime.widgetSub', { count: known.length }),
+        type: 'list', number: average.toFixed(2), unit: '%', sub: t(down ? 'uptime.widgetDown' : 'uptime.widgetSub', { count: known.length, down }),
+        action: { id: 'details', label: t('row.details'), href: '#uptime' },
         rows: [...known].sort((a, b) => a.percent! - b.percent!).map((m) => ({
           title: m.name, value: m.up === false ? t('uptime.down') : `${m.percent!.toFixed(2)}%`, dot: m.up === false ? '#ff7360' : '#7fd6a6',
         })),

@@ -2,14 +2,19 @@
   "url": "Address",
   "apiKey": "API key",
   "queue": "Queue",
-  "soon": "Soon",
+  "soon": "Upcoming",
   "inQueue": "in the queue",
-  "next14": "in the next 14 days",
   "stuck": "Sonarr needs a look",
   "stuckText": "Downloads with a problem: {count}",
   "calendar": "Calendar",
   "library": "Library",
   "missing": "missing",
   "followed": "Series followed",
-  "running": "Still running"
+  "running": "Still running",
+  "in24h": "in 24 h",
+  "next": "Next: {title}, {when}",
+  "nothing": "nothing in the next 14 days",
+  "ofEpisodes": "of {total} episodes",
+  "search": "Search",
+  "searchAsk": "Search for {count}?"
 }

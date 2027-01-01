@@ -7,6 +7,26 @@
     "doc_count": 40,
     "sizes": {
       "file": 2500000
-    }
+    },
+    "update_seq": "12-abc"
+  },
+  "/notes/_changes": {
+    "results": [
+      {
+        "id": "h:1",
+        "doc": {
+          "data": "x"
+        }
+      },
+      {
+        "id": "n",
+        "doc": {
+          "mtime": 1798631760000
+        }
+      }
+    ]
+  },
+  "/notes/_all_docs": {
+    "offset": 3
   }
 }

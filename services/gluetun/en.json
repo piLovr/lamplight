@@ -2,10 +2,13 @@
   "url": "Address of the control server, for example http://gluetun:8000",
   "apiKey": "API key",
   "help": "Gluetun's control server listens on port 8000.\n1. Allow Lamplight to read: mount a file at /gluetun/auth/config.toml with a role that has auth = \"apikey\", your apikey, and the routes \"GET /v1/vpn/status\" and \"GET /v1/publicip/ip\". Then restart Gluetun.\n2. Put Gluetun and Lamplight on the network lamplight-apps, or publish port 8000.\n3. Enter the same API key here.",
-  "on": "on",
-  "off": "off",
+  "on": "On",
+  "off": "Off",
   "ip": "Public address",
-  "city": "Near",
   "down": "The VPN is down",
-  "downText": "Gluetun says it is not running"
+  "downText": "Gluetun says it is not running",
+  "leaving": "Leaving through {place}",
+  "renew": "New IP",
+  "protects": "Protects",
+  "country": "Country"
 }

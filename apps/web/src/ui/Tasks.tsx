@@ -5,6 +5,8 @@ import type { Changes } from '../api.ts';
 import { bitrate, bytes, percent, rate } from '../format.ts';
 import { t } from '../i18n.ts';
 import { Editor } from './Editor.tsx';
+import { Area } from './Area.tsx';
+import { Choices } from './Choices.tsx';
 import { Icon } from './Icon.tsx';
 import { Map as LoadMap, MODES } from './Map.tsx';
 import type { Mode } from './Map.tsx';
@@ -219,11 +221,6 @@ export function Tasks({ containerPage, focus, hostName, tasks: local, machines, 
       </button>
     </th>
   );
-  const chips = <T extends string>(label: string, list: readonly T[], chosen: T, text: (x: T) => string, pick: (x: T) => void) => (
-    <div className="chips" role="group" aria-label={label}>
-      {list.map((x) => <button key={x} className="chip" data-on={chosen === x ? '1' : '0'} aria-pressed={chosen === x} onClick={() => pick(x)}>{text(x)}</button>)}
-    </div>
-  );
   const facts = current ? [
     [t('tasks.status'), t(`status.${state(current)}`)],
     [t('tasks.ram'), bytes(current.ram)],
@@ -243,16 +240,14 @@ export function Tasks({ containerPage, focus, hostName, tasks: local, machines, 
   ] : [];
   return (
     <>
-      {hosts.length > 1 && (
-        <div className="chips" role="group" aria-label={t('tasks.host')}>
-          {hosts.map((h) => (
-            <button key={h.id} className="chip" data-on={shown === h.id ? '1' : '0'} aria-pressed={shown === h.id} onClick={() => { setHost(h.id); setChecked(new Set()); }}>{h.name}</button>
-          ))}
+      <div className="page-head">
+        <div>
+          <h1 className="h1">{machine}</h1>
+          <p className="mu lead">{t('tasks.used', { used: bytes(total('ram')), total: bytes(tasks.memory) })} {t('tasks.most', { list: top })}</p>
         </div>
-      )}
-      <div>
-        <h1 className="h1">{machine}</h1>
-        <p className="mu lead">{t('tasks.used', { used: bytes(total('ram')), total: bytes(tasks.memory) })} {t('tasks.most', { list: top })}</p>
+        {hosts.length > 1 && (
+          <Choices label={t('tasks.host')} list={hosts.map((h) => h.id)} chosen={shown} text={(id) => hosts.find((h) => h.id === id)!.name} onPick={(id) => { setHost(id); setChecked(new Set()); }} />
+        )}
       </div>
       <LoadMap
         mode={mode}
@@ -264,11 +259,11 @@ export function Tasks({ containerPage, focus, hostName, tasks: local, machines, 
         selected={program?.key ?? current?.key} onSelect={setSelected}
       >
         <div className="toolbar">
-          <div className="chips">
-            {chips(t('tasks.by'), ['groups', 'stacks', 'types'] as const, by, (x) => t(`tasks.by.${x}`), setBy)}
-            {chips(t('tasks.view'), MODES, mode, (x) => t(`tasks.view.${x}`), setMode)}
+          <div className="choices-row">
+            <Choices label={t('tasks.by')} list={['groups', 'stacks', 'types'] as const} chosen={by} text={(x) => t(`tasks.by.${x}`)} onPick={setBy} />
+            <Choices label={t('tasks.view')} list={MODES} chosen={mode} text={(x) => t(`tasks.view.${x}`)} onPick={setMode} />
           </div>
-          {chips(t('tasks.show'), METRICS, metric, (x) => t(`tasks.${x}`), setMetric)}
+          <Choices label={t('tasks.show')} list={['ram', 'cpu', 'disk', 'net'] as const} chosen={metric} text={(x) => t(`tasks.${x}`)} onPick={setMetric} />
         </div>
       </LoadMap>
       <div className="split">
@@ -289,6 +284,7 @@ export function Tasks({ containerPage, focus, hostName, tasks: local, machines, 
                   <input className="fld" list="group-names" aria-label={t('tasks.groupName')} placeholder={t('tasks.groupName')} value={groupName} onChange={(e) => setGroupName(e.target.value)} />
                   <datalist id="group-names">{groups.map((g) => <option key={g} value={g} />)}</datalist>
                   <button className="b s p" disabled={!groupName.trim()}>{t('tasks.move')}</button>
+                  {groups.slice(0, 6).map((g) => <button type="button" key={g} className="b s" onClick={() => setGroups(picked, () => g)}>{g}</button>)}
                   <button type="button" className="b s" onClick={() => setGroups(picked, () => '')}>{t('tasks.ungroup')}</button>
                 </form>
               ) : (
@@ -346,12 +342,7 @@ export function Tasks({ containerPage, focus, hostName, tasks: local, machines, 
               </div>
             </div>
             <div className="row-line"><span className="mu">{t('tasks.history')}</span><strong>{percent(current.cpu)}</strong></div>
-            <svg viewBox="0 0 150 40" preserveAspectRatio="none" aria-hidden="true">
-              <polyline
-                fill="none" stroke="var(--ice)" strokeWidth="1.5" vectorEffect="non-scaling-stroke"
-                points={current.history.map((v, i) => `${150 - current.history.length + i},${39 - (v / Math.max(1, ...current.history)) * 36}`).join(' ')}
-              />
-            </svg>
+            <Area values={current.history} length={150} />
             <dl>
               {facts.map(([k, v]) => (
                 <div key={k}><dt className="mu">{k}</dt><dd>{v}</dd></div>

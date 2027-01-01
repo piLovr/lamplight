@@ -1,4 +1,5 @@
 {
   "url": "Address",
-  "token": "Token (LAMPLIGHT_TOKEN), needed for actions"
+  "token": "Token (LAMPLIGHT_TOKEN), needed for actions",
+  "actions": "Actions"
 }

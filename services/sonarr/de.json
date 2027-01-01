@@ -4,12 +4,17 @@
   "queue": "Warteschlange",
   "soon": "Demnächst",
   "inQueue": "in der Warteschlange",
-  "next14": "in den nächsten 14 Tagen",
   "stuck": "Sonarr braucht einen Blick",
   "stuckText": "Downloads mit Problem: {count}",
   "calendar": "Kalender",
   "library": "Bibliothek",
   "missing": "fehlen",
   "followed": "Verfolgte Serien",
-  "running": "Laufen noch"
+  "running": "Laufen noch",
+  "in24h": "in 24 h",
+  "next": "Als Nächstes: {title}, {when}",
+  "nothing": "nichts in den nächsten 14 Tagen",
+  "ofEpisodes": "von {total} Folgen",
+  "search": "Suchen",
+  "searchAsk": "Nach {count} suchen?"
 }

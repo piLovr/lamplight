@@ -1,63 +1,80 @@
 import type { Container, Machine } from '@lamplight/schema';
 import { Machines } from './Machines.tsx';
-import { found, places } from '../found.ts';
-import type { ServiceList } from '@lamplight/schema';
-import { useCallback, useEffect, useState } from 'react';
+import { found, outside, places } from '../found.ts';
+import type { Answering, Look, ServiceList } from '@lamplight/schema';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.ts';
 import { count, t } from '../i18n.ts';
 import { Detected } from './Detected.tsx';
 import { Sources } from './Sources.tsx';
-import { APP_BRIEF } from '../brief.ts';
-import { copy } from '../theme.ts';
+import { Extend } from './Extend.tsx';
 import { ConnectForm } from './ConnectForm.tsx';
 import { Icon } from './Icon.tsx';
 
-/** Connect a service, see whether it answers, take it away again. */
-/** How something of your own gets onto the overview. */
-function Extend() {
-  const [said, setSaid] = useState('');
-  return (
-    <section className="pn">
-      <h2 className="h2">{t('extend.title')}</h2>
-      <p className="mu">{t('extend.help')}</p>
-      <div className="chips">
-        <button className="b" onClick={async () => setSaid(t((await copy(APP_BRIEF)) ? 'custom.copied' : 'custom.notCopied'))}>{t('extend.copy')}</button>
-      </div>
-      {said && <p role="status" className="mu sm">{said}</p>}
-      <details><summary>{t('extend.show')}</summary><pre className="theme">{APP_BRIEF}</pre></details>
-    </section>
-  );
+interface Props {
+  containers: Container[];
+  machines: Machine[];
+  hostName?: string;
+  look: Look;
+  onLook: () => void;
+  /** Puts another widget of a connection on the overview, if it has more than one view. */
+  again: (connection: string) => (() => void) | undefined;
 }
 
-export function Services({ containers, machines, hostName }: { containers: Container[]; machines: Machine[]; hostName?: string }) {
+/** Connect a service, see whether it answers, take it away again. */
+export function Services({ containers, machines, hostName, look, onLook, again }: Props) {
   const [list, setList] = useState<ServiceList>();
   const [chosen, setChosen] = useState<string>();
   /** The recognised container the form was opened for. */
-  const [from, setFrom] = useState<string>();
+  const [from, setFrom] = useState<{ key?: string; address?: string }>();
+  const [answering, setAnswering] = useState<Answering[]>([]);
+  const form = useRef<HTMLElement>(null);
   const [message, setMessage] = useState('');
   const [armed, setArmed] = useState<string>();
 
   const load = useCallback(() => api.services().then(setList, () => setMessage(t('error.failed'))), []);
   useEffect(() => void load(), [load]);
+  useEffect(() => void api.scan().then(setAnswering, () => {}), []);
 
   if (!list) return <p className="mu">{message}</p>;
   const service = list.available.find((s) => s.id === chosen);
   const logoOf = (id: string) => list.available.find((s) => s.id === id)?.logo;
-  const here = found(places(containers, machines), list);
-  const prefill = here.find((f) => f.key === from && f.service === chosen) ?? here.find((f) => f.service === chosen);
-  const open = (serviceId: string, key?: string) => {
+  const beside = outside(answering, containers, machines, list);
+  const here = [...found(places(containers, machines), list), ...beside];
+  const known = here.find((f) => f.key === from?.key && f.service === chosen) ?? (from?.key ? undefined : here.find((f) => f.service === chosen));
+  const prefill = known ?? (from?.address ? { key: from.key, address: from.address, name: undefined } : undefined);
+  const open = (serviceId: string, key?: string, address?: string) => {
     setChosen(serviceId);
-    setFrom(key);
+    setFrom({ key, address });
     setMessage('');
+    form.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const scan = async () => {
+    const before = new Set(here.map((f) => f.key));
+    try {
+      const [next, seen] = await Promise.all([api.services(), api.scan()]);
+      setList(next);
+      setAnswering(seen);
+      const now = [...found(places(containers, machines), next), ...outside(seen, containers, machines, next)].filter((f) => !before.has(f.key)).length;
+      return now ? count('source.new', now) : t('source.nothing');
+    } catch {
+      return t('error.failed');
+    }
   };
 
   return (
     <>
-      <h1 className="h1">{count('services.headline', list.connected.length)}</h1>
-      <p className="mu">{t('services.looks')}</p>
+      <div>
+        <h1 className="h1">{count('services.headline', list.connected.length)}</h1>
+        <p className="mu lead">{t('services.looks')}</p>
+      </div>
       {message && <p role="alert" className="notice">{message}</p>}
-      <Sources containers={containers} machines={machines} list={list} onOpen={(id) => open(id)} />
-      <Machines machines={machines} hostName={hostName} />
+      <Sources containers={containers} machines={machines} list={list} outside={beside.length} onOpen={(id) => open(id)} onScan={scan} />
+      <div className="beside">
+        <Detected containers={containers} machines={machines} list={list} ready={here} onOpen={open} again={again} />
+        <Extend look={look} onWidget={() => open('custom')} onLook={onLook} />
+      </div>
+      <div id="machines"><Machines machines={machines} hostName={hostName} /></div>
       <section className="pn">
         <h2 className="h2">{t('services.connected')}</h2>
         {!list.connected.length && <p className="mu">{t('services.none')}</p>}
@@ -95,8 +112,7 @@ export function Services({ containers, machines, hostName }: { containers: Conta
           </div>
         ))}
       </section>
-      <Detected containers={containers} machines={machines} list={list} onOpen={open} />
-      <section className="pn">
+      <section ref={form} className="pn">
         <h2 className="h2">{t('services.add')}</h2>
         <div className="services">
           {list.available.map((s) => (
@@ -108,12 +124,11 @@ export function Services({ containers, machines, hostName }: { containers: Conta
         </div>
         {service && (
           <ConnectForm
-            key={`${service.id}-${prefill?.key}`} service={service} prefill={prefill}
+            key={`${service.id}-${prefill?.key}-${prefill?.address}`} service={service} prefill={prefill}
             onDone={(problem) => { setMessage(problem); setChosen(undefined); void load(); }}
           />
         )}
       </section>
-      <Extend />
     </>
   );
 }

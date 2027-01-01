@@ -2,6 +2,10 @@
   "url": "Address",
   "token": "API token",
   "help": "In Paperless open your profile (top right, My Profile) and copy the API auth token. The address is the one you open in the browser (port 8000 inside the container).",
-  "new": "New",
-  "inInbox": "in the inbox, {total} documents"
+  "new": "Inbox",
+  "inInbox": "in the inbox, {total} filed",
+  "newUnit": "new",
+  "open": "Open",
+  "untagged": "No tag yet",
+  "week": "This week"
 }

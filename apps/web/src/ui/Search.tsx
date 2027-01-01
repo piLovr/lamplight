@@ -1,5 +1,6 @@
 import type { Container, ContainerAction, Widget } from '@lamplight/schema';
 import { useState } from 'react';
+import { address } from '../target.ts';
 import { say, t } from '../i18n.ts';
 import { PRESETS } from './Customize.tsx';
 import { PAGES } from './Header.tsx';
@@ -23,13 +24,20 @@ export function Search({ containers, onShow, onContainer, onAdd, onCustomize, wi
 
   const all = [
     ...PAGES.map((p) => ({ label: t(`nav.${p}`), kind: t('search.page'), run: () => void (location.hash = p) })),
+    { label: t('search.wakes'), kind: t('search.page'), run: () => void (location.hash = 'storage') },
     { label: t('add.widget'), kind: t('search.action'), run: onAdd },
     { label: t('head.customize'), kind: t('search.action'), run: onCustomize },
     ...PRESETS.map(([name]) => ({ label: t('search.look', { name: t(`preset.${name}`) }), kind: t('search.action'), run: () => onPreset(name) })),
+    // A widget by its name, with what it says right now.
+    ...widgets.flatMap((w) => {
+      const body = w.views[0]?.body;
+      const now = body && 'number' in body && body.number !== undefined ? [say(body.number), ...('unit' in body && body.unit ? [say(body.unit)] : []), ...('sub' in body && body.sub ? [say(body.sub)] : [])].join(' ') : t('search.widget');
+      return [{ label: say(w.title), kind: now, run: () => void (w.open ? window.open(address(w.open, location.hostname), '_blank', 'noopener') : (location.hash = 'overview')) }];
+    }),
     // What a widget offers as a button, unless it wants to be asked first.
     ...widgets.flatMap((w) => w.views.flatMap(({ body }) => {
       const actions = [...('action' in body && body.action ? [body.action] : []), ...(body.type === 'list' ? body.rows.flatMap((r) => r.action ?? []) : [])];
-      return actions.filter((a) => !a.confirm).map((a) => ({ label: `${say(a.label)}: ${say(w.title)}`, kind: t('search.action'), run: () => onAction(w.id, a.id) }));
+      return actions.filter((a) => !a.confirm && !a.href).map((a) => ({ label: `${say(a.label)}: ${say(w.title)}`, kind: t('search.action'), run: () => onAction(w.id, a.id) }));
     })),
     ...containers.flatMap((c) => [
       { label: t('search.show', { name: c.title }), kind: t('search.view'), run: () => onShow(c.key) },
@@ -61,7 +69,7 @@ export function Search({ containers, onShow, onContainer, onAdd, onCustomize, wi
         <div className="menu">
           {hits.map((hit, i) => (
             <button key={`${hit.label}${i}`} className="mi" data-on={i === at ? '1' : '0'} onClick={() => run(hit)}>
-              <span className="el">{hit.label}</span><span className="mu sm">{hit.kind}</span>
+              <span className="el">{hit.label}</span><span className="mu sm el">{hit.kind}</span>
             </button>
           ))}
         </div>

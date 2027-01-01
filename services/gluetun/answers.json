@@ -4,6 +4,7 @@
   },
   "/v1/publicip/ip": {
     "public_ip": "198.51.100.7",
-    "country": "Iceland"
+    "country": "Iceland",
+    "city": "Reykjavik"
   }
 }

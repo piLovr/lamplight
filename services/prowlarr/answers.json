@@ -16,5 +16,16 @@
       "indexerId": 2
     }
   ],
-  "/api/v1/health": []
+  "/api/v1/health": [],
+  "/api/v1/indexerstats": {
+    "indexers": [
+      {
+        "numberOfQueries": 100
+      },
+      {
+        "numberOfQueries": 64
+      }
+    ]
+  },
+  "/api/v1/indexer/testall": []
 }

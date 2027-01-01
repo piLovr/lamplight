@@ -21,5 +21,22 @@
       },
       "digitalRelease": "2027-01-05T00:00:00Z"
     }
-  ]
+  ],
+  "/api/v3/series": [
+    {
+      "monitored": true,
+      "status": "continuing",
+      "statistics": {
+        "episodeCount": 1284
+      }
+    },
+    {
+      "monitored": false,
+      "status": "ended"
+    }
+  ],
+  "/api/v3/wanted/missing": {
+    "totalRecords": 5
+  },
+  "/api/v3/command": {}
 }

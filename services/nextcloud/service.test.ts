@@ -6,6 +6,7 @@ test('nextcloud: users, files and space', async () => {
   const { data } = await poll(import.meta.url, { url: 'http://service', user: 'a', password: 'b' });
   const body = data.views[0]!.body;
   assert.ok(body.type === 'list');
-  assert.equal(body.number, '1');
-  assert.equal(body.rows[2]!.value, '250 GB');
+  assert.equal(body.number, 186);
+  assert.deepEqual(body.rows[1]!.value, { t: 'svc.test.upToDate' });
+  assert.equal(body.rows[3]!.value, '250 GB');
 });

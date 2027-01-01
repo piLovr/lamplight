@@ -22,7 +22,7 @@ Rules for the JSON
 - lamplight: always 1. name: what a person calls this app.
 - icon: optional. The path on this app to its logo, SVG or PNG, at most 500 KB, such as /icon.svg. Serve it like the two routes above, without the app's login.
 - active: true while the app is doing something right now. The widget lights up then.
-- views: one to six. Each has a name, a number (value, label) and an optional list. List entries have a title and either a value (text) or a progress from 0 to 1.
+- views: one to six. Each has a name, a number (value, label) and an optional list. List entries have a title and either a value (text) or a progress from 0 to 1. Instead of a list, a view may have bars: { "values": [3, 0, 5], "from": "10 min ago" }, up to 60 numbers, oldest first. If the app counts something over time, offer one view each for 10 min, 1 h and 24 h.
 - alerts: empty when all is well. Otherwise { "level": "error" | "warning" | "info", "text": "..." }.
 - actions: id, name, optional confirm.
 - Never put secrets, tokens, e-mail addresses or message contents in it.

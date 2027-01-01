@@ -1,0 +1,16 @@
+{
+  "url": "Adresse",
+  "token": "Admin-Token",
+  "help": "1. Vaultwarden zeigt Zahlen nur auf seiner Admin-Seite. Schalte sie mit der Umgebungsvariable ADMIN_TOKEN ein und starte Vaultwarden neu.\n2. Trag hier den Token selbst ein, nicht die verschlüsselte Form, die mit $argon2 beginnt.\n3. Lamplight liest, wie viele Benutzer und Einträge es gibt und wann jemand zuletzt aktiv war. Passwörter sieht es nie.\n4. Fehlgeschlagene Anmeldungen und Sicherungen verrät Vaultwarden anderen Programmen nicht, darum fehlen sie.",
+  "vault": "Tresor",
+  "items": "Einträge",
+  "users": "Benutzer",
+  "ofUsers": "von {count} Benutzern",
+  "usersTitle": "Benutzer",
+  "lastActive": "Zuletzt aktiv",
+  "activity": "Anmeldungen",
+  "active": "aktiv",
+  "inDay": "in den letzten 24 Stunden",
+  "never": "nie",
+  "disabled": "abgeschaltet"
+}

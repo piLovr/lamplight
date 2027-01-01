@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, live } from './api.ts';
 import { addStrings, setLanguage, t } from './i18n.ts';
 import { AddService } from './ui/AddService.tsx';
-import { shown } from './widgets.ts';
+import { duplicate, shown } from './widgets.ts';
 import { Customize, fromPreset, PRESETS } from './ui/Customize.tsx';
 import { Home } from './ui/Home.tsx';
 import { Header, PAGES } from './ui/Header.tsx';
@@ -41,6 +41,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [state, setState] = useState<State>();
   const [connected, setConnected] = useState(true);
   const [failed, setFailed] = useState(false);
+  /** An action went through; said for a moment. */
+  const [done, setDone] = useState(false);
   const [page, setPage] = useState(pageFromHash);
   const [customize, setCustomize] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -79,15 +81,27 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     saveTimer.current = window.setTimeout(flush, 500);
   }, [flush]);
 
+  const logout = async () => {
+    await flush();
+    await api.logout().catch(() => {});
+    onLogout();
+  };
+
   const act = useCallback(async (target: string, action: string) => {
     setFailed(false);
-    await api.act(target, action).catch(() => setFailed(true));
+    await api.act(target, action).then(() => setDone(true), () => setFailed(true));
   }, []);
 
   const run = useCallback(async (request: Promise<unknown>) => {
     setFailed(false);
-    await request.catch(() => setFailed(true));
+    await request.then(() => setDone(true), () => setFailed(true));
   }, []);
+
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(false), 2500);
+    return () => clearTimeout(timer);
+  }, [done]);
 
   const show = useCallback((key: string) => {
     setFocus(key);
@@ -120,11 +134,6 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           widgets={state?.widgets ?? []}
           onAction={act}
           onPreset={(name) => { const preset = PRESETS.find(([n]) => n === name); if (preset) save({ ...settings, look: fromPreset(look, preset[1]) }); }}
-          onLogout={async () => {
-            await flush();
-            await api.logout().catch(() => {});
-            onLogout();
-          }}
         />
         <main className="mn">
           {!connected && <p role="status" className="notice">{t('error.offline')}</p>}
@@ -132,11 +141,18 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           {page === 'tasks' ? (
             state && <Tasks containerPage={state.containerPage} focus={focus} hostName={state.hostName} tasks={state.tasks} machines={state.machines ?? []} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
           ) : page === 'storage' ? (
-            <Storage />
+            <Storage system={state?.tasks?.system} />
           ) : page === 'uptime' ? (
             <Uptime containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} />
           ) : page === 'services' ? (
-            <Services containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} hostName={state?.hostName} />
+            <Services
+              containers={state?.tasks?.containers ?? []} machines={state?.machines ?? []} hostName={state?.hostName}
+              look={look} onLook={() => setCustomize(true)}
+              again={(id) => {
+                const widget = shown(state?.widgets ?? [], settings).find((w) => w.id === id);
+                return widget && widget.all.length > 1 ? () => { save(duplicate(settings, widget)); setDone(true); } : undefined;
+              }}
+            />
           ) : page === 'home' ? (
             <Home />
           ) : (
@@ -157,7 +173,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           onClose={() => setAdding(false)}
         />
       )}
-      {customize && <Customize settings={settings} onChange={save} onClose={() => setCustomize(false)} />}
+      {done && <div role="status" className="toast">{t('action.done')}</div>}
+      {customize && <Customize settings={settings} onChange={save} onClose={() => setCustomize(false)} onLogout={logout} />}
     </div>
   );
 }

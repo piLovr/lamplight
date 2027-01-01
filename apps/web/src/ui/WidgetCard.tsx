@@ -1,18 +1,10 @@
-import type { Look, Size, Widget } from '@lamplight/schema';
+import type { Block, Look, Size, Text, Widget } from '@lamplight/schema';
 import { useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { say, t } from '../i18n.ts';
+import { ink } from '../ink.ts';
 import { Blocks } from './Blocks.tsx';
 import { Icon } from './Icon.tsx';
-
-/** Black or white, whichever reads on the color. */
-export function ink(hex: string): string {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.2 ? '#14130f' : '#ffffff';
-}
 
 const ERROR = '#ff7360';
 
@@ -44,15 +36,20 @@ interface Props {
   onFilter: (filter: string) => void;
   onShowContainer: (key: string) => void;
   /** More menu entries, for a widget with a container or a page. */
+  container: (address: string) => { running: boolean; ram: number; run: (action: string) => void } | undefined;
+  without?: string[];
   menuItems?: { label: string; detail?: string; confirm?: boolean; run: () => void }[];
 }
 
 export function WidgetCard(props: Props) {
   const { widget: w, look, size, editing } = props;
-  const [view, setView] = useState(w.views[0]!.id);
+  // One view in several forms needs no second row of tabs.
+  const only = w.views.length === 1 ? w.views[0]!.body : undefined;
+  const views: { id: string; label: Text; body: Block }[] = only?.type === 'options' ? only.options : w.views;
+  const [view, setView] = useState(views[0]?.id);
   const [menu, setMenu] = useState(false);
   const [armed, setArmed] = useState<string>();
-  const current = w.views.find((v) => v.id === view) ?? w.views[0]!;
+  const current = views.find((v) => v.id === view) ?? w.views[0]!;
   const name = say(w.title);
   const color = w.level === 'error' && look.color === 'active' ? ERROR : w.color;
 
@@ -88,9 +85,9 @@ export function WidgetCard(props: Props) {
             </svg>
           </button>
         )}
-        {!editing && size !== 's' && w.views.length > 1 && (
+        {!editing && size !== 's' && views.length > 1 && (
           <div className="tabs">
-            {w.views.map((v) => (
+            {views.map((v) => (
               <button key={v.id} className="tab" data-on={v.id === current.id ? '1' : '0'} aria-pressed={v.id === current.id} onClick={() => setView(v.id)}>
                 {say(v.label)}
               </button>
@@ -142,7 +139,7 @@ export function WidgetCard(props: Props) {
       <div className="body">
         <Blocks
           body={current.body} size={size} cols={props.cols} minimal={look.text === 'minimal'} onAction={props.onAction}
-          filter={props.filter} onFilter={props.onFilter} onShow={props.onShowContainer}
+          filter={props.filter} onFilter={props.onFilter} onShow={props.onShowContainer} container={props.container} without={props.without}
         />
       </div>
 

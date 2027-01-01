@@ -1,0 +1,4 @@
+{
+  "/api/status": { "users": { "online": 3 }, "errors": { "today": 12 }, "recent": [{ "title": "Import", "done": 0.4, "state": "running" }, { "name": "Backup", "state": "waiting" }] },
+  "/api/cache/clear": ""
+}

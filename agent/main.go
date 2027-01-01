@@ -211,9 +211,10 @@ func machine(l *link.Link) {
 	if more := os.Getenv("LAMPLIGHT_DISKS"); more != "" {
 		disks = strings.Split(more, ",")
 	}
-	r := &system.Reader{Proc: "/proc", NetDev: env("LAMPLIGHT_NETDEV", "/proc/net/dev"), Disks: disks}
+	r := &system.Reader{Proc: "/proc", NetDev: env("LAMPLIGHT_NETDEV", "/proc/net/dev"), Disks: disks, Sys: env("LAMPLIGHT_SYS", "/sys")}
 	l.System = r.Read
 	if isCompanion() {
+		r.GPU, r.OS = true, system.OSName("/etc/os-release")
 		codex := env("CODEX_HOME", home(".codex"))
 		l.Limits = func() []limits.Limit {
 			return limits.Read(claudeFile(), filepath.Join(codex, "sessions"), time.Now())
@@ -260,6 +261,8 @@ func connect(ctx context.Context, seen *history.Buffer, drivesWatched bool) bool
 			return volumes.Read("/proc/self/mountinfo", env("LAMPLIGHT_SYS", "/sys"),
 				env("LAMPLIGHT_VOLUMES", "/host/volumes"), "/proc/mdstat")
 		}
+		// With the host's process list, process 1 is the host's and sees its network cards.
+		l.System = (&system.Reader{Proc: "/proc", NetDev: env("LAMPLIGHT_NETDEV", "/proc/1/net/dev"), Sys: env("LAMPLIGHT_SYS", "/sys")}).Read
 	} else {
 		machine(l)
 	}

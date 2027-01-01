@@ -5,5 +5,7 @@
   "switches": "Switches",
   "on": "on",
   "turnOn": "Turn on",
-  "turnOff": "Turn off"
+  "turnOff": "Turn off",
+  "off": "off",
+  "humidity": "{name}, {percent}% humidity"
 }

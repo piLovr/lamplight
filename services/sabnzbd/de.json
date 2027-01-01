@@ -2,11 +2,13 @@
   "url": "Adresse",
   "apiKey": "API-Schlüssel",
   "queue": "Warteschlange",
-  "paused": "angehalten",
   "left": "noch {count}",
   "pause": "Pause",
   "resume": "Fortsetzen",
   "done": "Fertig",
-  "lately": "letzte Downloads",
-  "failed": "gescheitert"
+  "failed": "gescheitert",
+  "pausedWaiting": "Angehalten, {count} warten",
+  "leftLimit": "{count} übrig, Grenze {limit} MB/s",
+  "doneSize": "fertig, {size}",
+  "lastDay": "in 24 h geladen"
 }
