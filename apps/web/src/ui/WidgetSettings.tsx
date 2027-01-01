@@ -1,4 +1,4 @@
-import type { Settings, Size, Tasks, WidgetPref } from '@lamplight/schema';
+import type { Settings, Size, Tasks, WidgetPref, Site } from '@lamplight/schema';
 import { useState } from 'react';
 import { IconPicker } from './IconPicker.tsx';
 import { say, t } from '../i18n.ts';
@@ -13,7 +13,9 @@ interface Props {
   library: Tasks['library'];
   size: Size;
   /** Public names that lead to the same program. */
-  sites: { name: string; port: number }[];
+  sites: Site[];
+  /** Whether a public name is taken without being asked. */
+  links: boolean;
   settings: Settings;
   onChange: (settings: Settings) => void;
   onResize: (size: Size) => void;
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** What can be chosen for one widget. */
-export function WidgetSettings({ widget, library, size, sites, settings, onChange, onResize, onSubscribe, onClose }: Props) {
+export function WidgetSettings({ widget, library, size, sites, links, settings, onChange, onResize, onSubscribe, onClose }: Props) {
   const pref = settings.widgets?.[widget.id] ?? {};
   const [picking, setPicking] = useState<'library' | 'own'>();
   const set = (change: WidgetPref) => onChange({ ...settings, widgets: { ...settings.widgets, [widget.id]: { ...pref, ...change } } });
@@ -38,6 +40,7 @@ export function WidgetSettings({ widget, library, size, sites, settings, onChang
   const calendars = widget.source === 'calendar';
   const copy = settings.copies?.some((c) => c.id === widget.id);
 
+  const opens = pref.site ?? (links ? sites[0]?.name : undefined) ?? '';
   return (
     <Dialog title={say(widget.title)} onClose={onClose}>
       <label>
@@ -103,7 +106,7 @@ export function WidgetSettings({ widget, library, size, sites, settings, onChang
           <span className="label">{t('widget.opens')}</span>
           <div className="chips">
             {['', ...sites.map((s) => s.name)].map((name) => (
-              <button key={name} className="chip" data-on={(pref.site ?? '') === name ? '1' : '0'} aria-pressed={(pref.site ?? '') === name} onClick={() => set({ site: name || undefined })}>{name || t('widget.opens.here', { port: String(sites[0]!.port) })}</button>
+              <button key={name} className="chip" data-on={opens === name ? '1' : '0'} aria-pressed={opens === name} onClick={() => set({ site: name })}>{name || t('widget.opens.here', { port: String(sites[0]!.port) })}</button>
             ))}
           </div>
           <p className="mu sm">{t('widget.opens.hint')}</p>

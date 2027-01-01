@@ -2,6 +2,10 @@ import type { Settings, State } from '@lamplight/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, live } from './api.ts';
 import { addStrings, setLanguage, t } from './i18n.ts';
+import { addresses, boxes as machinesOf, usualHost } from './proxy.ts';
+import { setNames } from './target.ts';
+import { Apps } from './ui/Apps.tsx';
+import { Proxy } from './ui/Proxy.tsx';
 import { AddService } from './ui/AddService.tsx';
 import { duplicate, shown } from './widgets.ts';
 import { Customize, fromPreset, PRESETS } from './ui/Customize.tsx';
@@ -116,6 +120,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   if (!settings || !look) return <div className="ls" data-theme="dark" />;
   // Before anything below is drawn, so that all of it speaks the same language.
   setLanguage(settings.language ?? 'en');
+  const boxes = machinesOf(state?.tasks?.containers ?? [], state?.machines ?? [], state?.hostName || t('tasks.thisHost'));
+  const sites = state?.sites ?? [];
+  const known = addresses(sites, boxes, settings.proxy?.hosts, location.hostname);
+  const named = sites.some((s) => s.name === location.hostname);
+  setNames({ sites: settings.proxy?.links === false ? [] : sites, known, here: named ? usualHost('', sites, known, settings.proxy?.hosts) : undefined });
 
   return (
     <div
@@ -153,12 +162,16 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
                 return widget && widget.all.length > 1 ? () => { save(duplicate(settings, widget)); setDone(true); } : undefined;
               }}
             />
+          ) : page === 'apps' ? (
+            state && <Apps state={settings.proxy?.links === false ? { ...state, sites: [] } : state} settings={settings} look={look} boxes={boxes} known={known} onChange={save} />
+          ) : page === 'proxy' ? (
+            state && <Proxy settings={settings} look={look} boxes={boxes} known={known} onChange={save} onConnect={() => setAdding('npm')} />
           ) : page === 'home' ? (
             <Home />
           ) : (
             state && <Overview
               state={state} settings={settings} onChange={save} onAction={act} icons={look.icons} onShow={show}
-              onContainer={(id, action) => run(api.container(id, action))} onOverride={(c) => run(api.override(c))} onConnect={setAdding}
+              onContainer={(id, action) => run(api.container(id, action))} onOverride={(c) => run(api.override(c))} onConnect={setAdding} known={known}
             />
           )}
         </main>

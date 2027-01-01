@@ -1,4 +1,5 @@
-import type { Answering, ContainerAction, HomeState, Monitor, Override, ServiceList, Settings, State, Storage, Uptime } from '@lamplight/schema';
+import type { NewRoute } from '../../../packages/schema/src/connector.ts';
+import type { Answering, AppList, ContainerAction, HomeState, Monitor, Override, ProxyState, ServiceList, Settings, State, Storage, Uptime } from '@lamplight/schema';
 
 /** `null` returns a field to automatic. */
 export type Changes = Record<string, { [K in keyof Override]?: string | null }>;
@@ -50,6 +51,10 @@ export const api = {
   home: () => call<HomeState>('GET', '/api/home'),
   control: (id: string) => call('POST', `/api/home/${encodeURIComponent(id)}`),
   hideHome: (hidden: string[]) => call('PUT', '/api/home/hidden', { hidden }),
+  apps: () => call<AppList>('GET', '/api/apps'),
+  proxies: () => call<ProxyState[]>('GET', '/api/proxies'),
+  addRoute: (id: string, route: NewRoute) => call('POST', `/api/proxies/${encodeURIComponent(id)}/routes`, route),
+  removeRoute: (id: string, route: string) => call('DELETE', `/api/proxies/${encodeURIComponent(id)}/routes/${encodeURIComponent(route)}`),
   services: () => call<ServiceList>('GET', '/api/services'),
   scan: () => call<Answering[]>('POST', '/api/scan'),
   connect: (service: string, name: string, fields: Record<string, string>) =>

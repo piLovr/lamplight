@@ -157,9 +157,93 @@ export interface State {
   /** Where a connected manager shows one container of this host; "{id}" stands for it. */
   containerPage?: string;
   /** Public names that a reverse proxy leads to a port. */
-  sites?: { name: string; port: number }[];
+  sites?: Site[];
   attention: Attention[];
   widgets: Widget[];
+}
+
+/** A public name that leads to a port. */
+export interface Site {
+  name: string;
+  port: number;
+  /** Where the proxy finds it, as the proxy calls it. */
+  host?: string;
+  /** Answers over https. */
+  secure?: boolean;
+}
+
+export interface ProxyRoute {
+  id: string;
+  names: string[];
+  scheme: 'http' | 'https';
+  host: string;
+  port: number;
+  secure: boolean;
+  /** False while it is switched off in the proxy. */
+  on: boolean;
+}
+
+/** What a connected reverse proxy has and offers. */
+export interface ProxyState {
+  /** The connection. */
+  id: string;
+  service: string;
+  name: string;
+  /** Its own page. */
+  open?: string;
+  error?: string;
+  routes: ProxyRoute[];
+  certificates: { id: string; name: string; names: string[] }[];
+  /** Lists of who may come in. */
+  access: { id: string; name: string }[];
+}
+
+/** What new names have in common. Set once, used for every service. */
+export interface ProxyTemplate {
+  domain: string;
+  /** Such as "{name}.{domain}"; also {stack}, {machine} and {port}. */
+  pattern: string;
+  /** "auto" takes the one that fits the name, "" none. */
+  certificate: string;
+  access: string;
+  scheme: 'auto' | 'http' | 'https';
+  websockets: boolean;
+  cache: boolean;
+  exploits: boolean;
+  force: boolean;
+  http2: boolean;
+  hsts: boolean;
+  hstsSub: boolean;
+  /** Believe what a proxy in front of this one says about https. */
+  trust: boolean;
+  /** Further lines for the proxy's configuration. */
+  extra: string;
+  /** How the proxy reaches each machine, by its id; "" is the one Lamplight runs on. */
+  hosts: Record<string, string>;
+  /** Links lead to the public name where there is one. */
+  links: boolean;
+}
+
+export const DEFAULT_PROXY: ProxyTemplate = {
+  domain: '', pattern: '{name}.{domain}', certificate: 'auto', access: '', scheme: 'auto', websockets: true, cache: false, exploits: false,
+  force: true, http2: true, hsts: false, hstsSub: false, trust: false, extra: '', hosts: {}, links: true,
+};
+
+/** A published port of a container. `scheme` is missing while nothing answered there. */
+export interface AppPort {
+  port: number;
+  /** The port inside the container. */
+  inner: number;
+  scheme?: 'http' | 'https';
+  /** It shows a page rather than being there for other programs. */
+  page?: boolean;
+}
+
+export interface AppList {
+  /** `machine` is "" for the one Lamplight runs on. */
+  apps: { machine: string; key: string; ports: AppPort[] }[];
+  /** Ports are being tried; ask again in a moment. */
+  checking: boolean;
 }
 
 export interface Look {
@@ -205,6 +289,10 @@ export interface Settings {
   widgets?: Record<string, WidgetPref>;
   /** Further widgets of the same thing, such as a second Jellyfin one. */
   copies?: { id: string; of: string }[];
+  /** What new public names have in common. */
+  proxy?: ProxyTemplate;
+  /** Buttons on the Apps page that were shown or hidden by hand, by machine and container. */
+  apps?: Record<string, boolean>;
   /** Notices put off, by id, and until when (Unix milliseconds). */
   later?: Record<string, number>;
 }
@@ -221,7 +309,7 @@ export interface WidgetPref {
   color?: string;
   /** Rows or calendars that are hidden, by name. */
   without?: string[];
-  /** The public name a click on the title opens, instead of the address. */
+  /** The public name a click on the title opens; "" for the address, missing for what fits. */
   site?: string;
 }
 

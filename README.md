@@ -5,7 +5,8 @@ A dashboard for homelabs: one look shows what runs, what is stuck and what uses 
 **Status: early development.** The dashboard shows your containers under Tasks: names, groups, load, start and stop.
 Under Services you can connect Jellyfin, Seerr, Sonarr, Radarr, SABnzbd, Home Assistant,
 Fritzbox, Nginx Proxy Manager, Palworld and [your own apps](docs/connect-your-app.md); these are new and not yet
-proven against many real installations. `LAMPLIGHT_DEMO=1` shows invented data. [The agent](docs/agent.md) also
+proven against many real installations. `LAMPLIGHT_DEMO=1` shows invented data. [Apps and Proxy](docs/apps-and-names.md) open
+everything with one tap and give services names instead of ports. [The agent](docs/agent.md) also
 finds out which container uses a sleeping hard drive.
 
 ## Try it

@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { connect as connectPlain, isIP } from 'node:net';
 import { connect } from 'node:tls';
 import { pathToFileURL } from 'node:url';
-import type { Action, Attention, Block, CalendarEvent, CalendarSource, Details, Home, ServiceList, Widget } from '@lamplight/schema';
-import type { Connector, Context, Data, Part, Request, Socket, Talk } from '../../../packages/schema/src/connector.ts';
+import type { Action, Attention, Block, CalendarEvent, CalendarSource, Details, Home, ProxyState, ServiceList, Site, Widget } from '@lamplight/schema';
+import type { Connector, Context, Data, NewRoute, Part, Request, Socket, Talk } from '../../../packages/schema/src/connector.ts';
 import { logoUrl } from './catalog.ts';
 import { events } from './ics.ts';
 import type { Service } from './catalog.ts';
@@ -425,11 +425,11 @@ export class Connections {
    * Widgets from the last answers. Services are only asked while someone is
    * looking: a call starts the next round for whatever is older than `age`.
    */
-  state(now: number, age = REFRESH.usual): { widgets: Widget[]; attention: Attention[]; containerPage?: string; sites?: { name: string; port: number }[] } {
+  state(now: number, age = REFRESH.usual): { widgets: Widget[]; attention: Attention[]; containerPage?: string; sites?: Site[] } {
     const widgets: Widget[] = [];
     const attention: Attention[] = [];
     let containerPage: string | undefined;
-    const sites: { name: string; port: number }[] = [];
+    const sites: Site[] = [];
     const calendars: Feed[] = [];
     for (const saved of this.#saved()) {
       const entry = this.#connectors.get(saved.service);
@@ -514,6 +514,42 @@ export class Connections {
     } catch (error) {
       return { connected: true, error: reason(error), rooms: [], scenes: [] };
     }
+  }
+
+  /** The reverse proxies and every name they have, asked for when their page is open. */
+  async proxies(): Promise<ProxyState[]> {
+    return Promise.all(this.#saved().flatMap((saved) => {
+      const proxy = this.#connectors.get(saved.service)?.connector.proxy;
+      if (!proxy) return [];
+      const base = { id: saved.id, service: saved.service, name: saved.name, open: page(this.#open(saved.sealed).url) };
+      return [proxy.read(this.#context(saved, Date.now())).then(
+        (read) => ({ ...base, ...read }),
+        (error) => ({ ...base, error: reason(error), routes: [], certificates: [], access: [] }),
+      )];
+    }));
+  }
+
+  /** A new name, or without one of the old ones. */
+  async route(id: string, change: { add: NewRoute } | { remove: string }): Promise<'ok' | 'unknown' | 'exists' | 'failed'> {
+    const saved = this.#saved().find((c) => c.id === id);
+    const proxy = saved && this.#connectors.get(saved.service)?.connector.proxy;
+    if (!saved || !proxy) return 'unknown';
+    try {
+      const context = this.#context(saved, Date.now());
+      const { routes } = await proxy.read(context);
+      if ('add' in change) {
+        if (routes.some((r) => r.names.includes(change.add.name))) return 'exists';
+        await proxy.add(context, change.add);
+      } else {
+        if (!routes.some((r) => r.id === change.remove)) return 'unknown';
+        await proxy.remove(context, change.remove);
+      }
+    } catch {
+      return 'failed';
+    }
+    // The links follow at once. The answer does not wait for it: twenty names are made one after the other.
+    void (async () => { await this.#entry(saved.id).busy; await this.#poll(saved, Date.now()); })();
+    return 'ok';
   }
 
   /** What the Home page hides has changed: the widget follows at once instead of with its next round. */

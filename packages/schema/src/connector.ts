@@ -1,5 +1,5 @@
 // What a folder in services/ exports to show live data. Types only.
-import type { Action, CalendarEvent, Details, Home, Level, Moment, Size, Text, Widget } from './index.ts';
+import type { Action, CalendarEvent, Details, Home, Level, Moment, ProxyState, Site, Size, Text, Widget } from './index.ts';
 
 export interface Field {
   id: string;
@@ -12,7 +12,7 @@ export interface Field {
 
 export interface Request {
   /** PROPFIND lists what a CalDAV server holds. */
-  method?: 'GET' | 'POST' | 'PUT' | 'PROPFIND';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PROPFIND';
   headers?: Record<string, string>;
   /** Sent as JSON, a string as it is. */
   body?: unknown;
@@ -94,7 +94,7 @@ export interface Data {
   /** For the calendar that shows all of them, where no view here is one. */
   events?: CalendarEvent[];
   /** Public names and the port each leads to, from a reverse proxy. */
-  sites?: { name: string; port: number }[];
+  sites?: Site[];
 }
 
 /** One of several connections to the same service; `data` is missing while it does not answer. */
@@ -103,6 +103,33 @@ export interface Part {
   /** Its address, without anything secret. */
   url?: string;
   data?: Data;
+}
+
+/** A public name to be made, with everything the template says. */
+export interface NewRoute {
+  name: string;
+  scheme: 'http' | 'https';
+  host: string;
+  port: number;
+  /** "" for none. */
+  certificate: string;
+  access: string;
+  websockets: boolean;
+  cache: boolean;
+  exploits: boolean;
+  force: boolean;
+  http2: boolean;
+  hsts: boolean;
+  hstsSub: boolean;
+  trust: boolean;
+  extra: string;
+}
+
+/** What a reverse proxy can do besides showing a widget. */
+export interface Proxy {
+  read(context: Context): Promise<Pick<ProxyState, 'routes' | 'certificates' | 'access'>>;
+  add(context: Context, route: NewRoute): Promise<void>;
+  remove(context: Context, id: string): Promise<void>;
 }
 
 export interface Connector {
@@ -118,6 +145,8 @@ export interface Connector {
   feeds?: boolean;
   /** Draws several connections as one widget. */
   together?(parts: Part[], t: Context['t']): Data;
+  /** For a reverse proxy: the names it has, and new ones. */
+  proxy?: Proxy;
   /** A cover that `poll` named in its last answer. */
   image?(context: Context, ref: string): Promise<{ type: string; data: Uint8Array }>;
   /** Rooms and switches for the Home page. */

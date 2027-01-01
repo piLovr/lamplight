@@ -10,6 +10,9 @@ import Fastify from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { DEFAULT_LOOK } from '@lamplight/schema';
 import type { AgentReport, ContainerAction, Monitor, Settings, StorageReport } from '@lamplight/schema';
+import { Apps } from './apps.ts';
+import { demoProxy } from './demo-proxy.ts';
+import type { NewRoute } from '../../../packages/schema/src/connector.ts';
 import { Auth, MIN_PASSWORD, SESSION_DAYS } from './auth.ts';
 import { loadCatalog } from './catalog.ts';
 import { deviceWidgets, updatesWidget } from './devices.ts';
@@ -155,6 +158,27 @@ export function agentToken(file: string): string {
   return readFileSync(file, 'utf8').trim();
 }
 
+const yes = { type: 'boolean' };
+/** A host name or an address, never more. */
+const hostName = { type: 'string', maxLength: 253, pattern: '^[\\w.:-]*$' };
+const routing = {
+  certificate: id, access: id, websockets: yes, cache: yes, exploits: yes, force: yes, http2: yes, hsts: yes, hstsSub: yes, trust: yes, extra: { type: 'string', maxLength: 10_000 },
+};
+const proxySchema = {
+  type: 'object', additionalProperties: false, required: ['domain', 'pattern'],
+  properties: {
+    ...routing, domain: hostName, pattern: { type: 'string', maxLength: 200, pattern: '^[\\w.{}-]*$' }, scheme: pick('auto', 'http', 'https'), links: yes,
+    hosts: { type: 'object', maxProperties: 100, additionalProperties: hostName },
+  },
+};
+const routeSchema = {
+  type: 'object', additionalProperties: false, required: ['name', 'scheme', 'host', 'port', ...Object.keys(routing)],
+  properties: {
+    ...routing, name: { type: 'string', maxLength: 253, pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9-]{2,63}$' },
+    scheme: pick('http', 'https'), host: { ...hostName, minLength: 1 }, port: { type: 'integer', minimum: 1, maximum: 65_535 },
+  },
+};
+
 const settingsSchema = {
   type: 'object', required: ['look', 'layouts', 'sizes', 'hidden'], additionalProperties: false,
   properties: {
@@ -173,12 +197,14 @@ const settingsSchema = {
           tabs: { type: 'array', maxItems: 12, items: id }, filter: { type: 'string', maxLength: 100 },
           name: word(80), color: { type: 'string', pattern: '^#[0-9a-f]{6}$' }, without: { type: 'array', maxItems: 1000, items: word(200) },
           // A name alone, so that it cannot lead anywhere but to a page.
-          site: { type: 'string', maxLength: 253, pattern: '^[\\w.-]+$' },
+          site: { type: 'string', maxLength: 253, pattern: '^[\\w.-]*$' },
           // Only a logo Lamplight serves itself.
           icon: { type: 'string', maxLength: 300, pattern: '^(letter|/logos/[\\w-]+|/icons/(brand|mdi|own)/[^/]+)$' },
         },
       },
     },
+    proxy: proxySchema,
+    apps: { type: 'object', maxProperties: 2000, additionalProperties: { type: 'boolean' } },
     later: { type: 'object', maxProperties: 200, additionalProperties: byte },
     copies: { type: 'array', maxItems: 100, items: { type: 'object', additionalProperties: false, required: ['id', 'of'], properties: { id, of: id } } },
   },
@@ -230,6 +256,8 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   });
   const pretend = demo ? demoStorage() : undefined;
   const demoHome = pretendHome();
+  const demoRoutes = demoProxy();
+  const apps = new Apps(store, demo ? async (_, port) => ({ scheme: 'http', page: port !== 5432 }) : undefined);
   let checking = false;
   const check = async () => {
     if (checking) return;
@@ -285,7 +313,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
       })),
     ];
     return {
-      ...base, tasks, machines: others.list, containerPage: own.containerPage, sites: own.sites, hostName: store.get<string>('host.name') || undefined,
+      ...base, tasks, machines: others.list, containerPage: own.containerPage, sites: demo ? demoRoutes.sites() : own.sites, hostName: store.get<string>('host.name') || undefined,
       attention: [...base.attention, ...others.attention, ...watched, ...own.attention],
       widgets: [...about, ...(demo ? hostDevice(tasks) : []), ...base.widgets, ...others.widgets, ...own.widgets],
     };
@@ -584,6 +612,25 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   });
 
   app.get('/api/services', async () => connections.list());
+
+  app.get('/api/apps', async () => {
+    const usual = (service?: string) => catalog.find((s) => s.id === service)?.port;
+    return apps.list([
+      { machine: '', host: 'host.docker.internal', containers: hub.tasks()?.containers ?? [] },
+      ...machines.list(Date.now()).map((m) => ({ machine: m.id, host: m.address, containers: m.tasks?.containers ?? [] })),
+    ], usual);
+  });
+
+  app.get('/api/proxies', async () => (demo ? [demoRoutes.state] : connections.proxies()));
+
+  const answer = (reply: FastifyReply, result: 'ok' | 'unknown' | 'exists' | 'failed') =>
+    (result === 'ok' ? { ok: true } : reply.code({ unknown: 404, exists: 409, failed: 502 }[result]).send({ error: result }));
+
+  app.post<{ Params: { id: string }; Body: NewRoute }>('/api/proxies/:id/routes', { schema: { body: routeSchema } }, async (req, reply) =>
+    answer(reply, demo ? demoRoutes.add(req.body) : await connections.route(req.params.id, { add: req.body })));
+
+  app.delete<{ Params: { id: string; route: string } }>('/api/proxies/:id/routes/:route', async (req, reply) =>
+    answer(reply, demo ? demoRoutes.remove(req.params.route) : await connections.route(req.params.id, { remove: req.params.route })));
 
   // What answers on the usual ports of the machines known here, for programs that run outside of Docker.
   // The targets are fixed: nobody can have another host or port tried.

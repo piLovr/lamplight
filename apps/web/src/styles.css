@@ -443,3 +443,41 @@ body{margin:0;background:#10100f}
 .ls .entry{display:flex;align-items:center;gap:8px}.entry .row-line{flex:1;min-width:0}
 .detected .what{display:flex;flex-direction:column;min-width:0;line-height:1.3}.detected .what .sm{font-weight:400}.detected:not(.head){padding:5px 0}
 .services .with-port,.find>span:last-child{min-width:0}
+
+/* Apps: as many buttons as fit, large enough for a thumb. */
+.apps,.proxy{display:flex;flex-direction:column;gap:18px}.apps p,.proxy p{margin:0}
+.apps-tools{display:flex;gap:8px;flex:0 1 380px}.ls .apps-tools .fld{flex:1;height:36px}
+.apps-choose{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.apps-choose>:first-child{flex:1 1 260px}
+.launch{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.ls .app{display:flex;flex-direction:column;align-items:center;width:100%;height:100%;gap:2px;padding:12px 6px 10px;border-radius:var(--r);background:var(--card);color:var(--ink);text-align:center;text-decoration:none;touch-action:manipulation}
+.ls .app:hover{background:var(--up)}.app:active{transform:scale(.96)}
+.app[data-dim]{opacity:.45}
+.ls .app[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ice)}
+.app .face{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;margin-bottom:5px;background:var(--up);font-size:21px;font-weight:650;overflow:hidden}
+.app .face img{width:34px;height:34px;object-fit:contain}.app .face .mono{width:32px;height:32px}
+.app .name{font-size:13px;line-height:1.2;font-weight:550;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.app .sub{font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container ls (max-width:720px){
+  .hd[data-page=apps] .search{display:none}
+  .apps{gap:14px}.apps .page-head .h1{display:none}.apps-tools{flex:1 1 100%}.ls .apps-tools .fld{height:44px;font-size:16px}
+  .launch{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:4px}.ls .app{padding:9px 2px 7px;background:none}
+  .ls[data-wall="1"] .app{background:var(--card)}
+}
+
+/* Proxy: one template, many names. */
+.template{display:flex;flex-direction:column}.template>*+*{margin-top:16px}
+.template summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:14px 18px}.sheet .label{display:block}label:has(>textarea.fld)>.label{display:block}.template>label{display:block}.sheet label>.mu{display:block;margin-top:5px}
+.flags{gap:4px 28px}.flag{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}.flag .mu{display:block}
+.pick-all{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer}
+.ls .proxy input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--ice);color-scheme:dark}.ls[data-theme=light] .proxy input[type=checkbox]{color-scheme:light}
+.proxied{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1.7fr);gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--ln)}
+.proxy h2+.proxied{border-top:0}
+.proxied .who{display:flex;align-items:center;gap:10px}.proxied .who>span:last-child{display:flex;flex-direction:column}
+.proxied .tick{color:var(--ice);text-align:center;font-weight:700}
+.wish{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}.wish>:nth-child(n+3){grid-column:1/-1}
+.leads select{font:inherit;color:inherit;background:var(--up);border:0;border-radius:6px;height:26px}.leads option{background:var(--card);color:var(--ink)}
+.problem{color:var(--err)}
+.route{display:flex;align-items:center;gap:12px;min-height:40px}.route .to{flex:1;display:flex;flex-direction:column}.route a{color:inherit}.route .mu{overflow-wrap:anywhere}
+.ls .create{position:sticky;bottom:14px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;box-shadow:0 0 0 1px var(--ln),0 10px 30px rgba(0,0,0,.35)}
+@container ls (max-width:720px){.proxied{grid-template-columns:22px minmax(0,1fr)}.proxied>:last-child{grid-column:2}.wish{grid-template-columns:minmax(0,1fr)}.ls .wish .fld{font-size:16px}}

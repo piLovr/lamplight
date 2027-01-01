@@ -5,7 +5,7 @@ import { columns, dragged, GAP, layoutFor, lift, move, resize, ROW, solve } from
 import type { Sizes } from '../grid.ts';
 import { say, t } from '../i18n.ts';
 import type { Changes } from '../api.ts';
-import { address, behind } from '../target.ts';
+import { address, behind, sitesFor } from '../target.ts';
 import { Editor } from './Editor.tsx';
 import { AttentionCards, headline, LEVEL_COLOR, useAttention } from './Attention.tsx';
 import { WidgetCard } from './WidgetCard.tsx';
@@ -24,6 +24,8 @@ interface Props {
   onOverride: (changes: Changes) => void;
   /** Opens the form of one service. */
   onConnect: (service: string) => void;
+  /** Which machine each address means. */
+  known: Map<string, string>;
 }
 
 /** Follows the pointer until it is released. */
@@ -39,7 +41,7 @@ function track(onMove: (e: PointerEvent) => void, onEnd: () => void) {
   window.addEventListener('pointercancel', end);
 }
 
-export function Overview({ state, settings, onChange, onAction, icons, onContainer, onShow, onOverride, onConnect }: Props) {
+export function Overview({ state, settings, onChange, onAction, icons, onContainer, onShow, onOverride, onConnect, known }: Props) {
   const [edited, setEdited] = useState<string>();
   const containers = state.tasks?.containers ?? [];
   // Programs on other machines can be stopped from here too.
@@ -49,7 +51,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
   const menuItems = (w: Widget) => {
     const c = behind(w, containers);
     const site = settings.widgets?.[w.id]?.site;
-    const url = site ? `https://${site}` : address(w.open, location.hostname);
+    const url = address(w.open, location.hostname, site);
     const act = (action: ContainerAction, confirm = false) => ({ label: t(`action.${action}`), confirm, run: () => onContainer(c!.id, action) });
     return [
       ...(url ? [{ label: t('widget.open'), detail: new URL(url).host, run: () => void window.open(url, '_blank', 'noopener') }] : []),
@@ -215,7 +217,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
 
       {!all.length && <p className="pn">{t('overview.empty')}</p>}
       {all.filter((w) => w.id === configured).map((w) => (
-        <WidgetSettings key={w.id} sites={(state.sites ?? []).filter((s) => s.port === Number(URL.parse(w.open ?? '')?.port))} library={state.tasks?.library ?? []} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onSubscribe={() => { setConfigured(undefined); onConnect('calendar'); }} onClose={() => setConfigured(undefined)} />
+        <WidgetSettings key={w.id} sites={sitesFor(w.open, state.sites ?? [], known)} links={settings.proxy?.links !== false} library={state.tasks?.library ?? []} widget={w} size={sizes[w.id]!} settings={settings} onChange={(next) => { remember(); onChange(next); }} onResize={(size) => setSize(w.id, size)} onSubscribe={() => { setConfigured(undefined); onConnect('calendar'); }} onClose={() => setConfigured(undefined)} />
       ))}
 
       {editing_ && (
@@ -237,7 +239,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
               }}
               without={settings.widgets?.[w.id]?.without}
               onWithout={(without) => onChange({ ...settings, widgets: { ...settings.widgets, [w.id]: { ...settings.widgets?.[w.id], without } } })}
-              url={settings.widgets?.[w.id]?.site ? `https://${settings.widgets[w.id]!.site}` : address(w.open, location.hostname)} onSettings={() => setConfigured(w.id)} onShowContainer={onShow}
+              url={address(w.open, location.hostname, settings.widgets?.[w.id]?.site)} onSettings={() => setConfigured(w.id)} onShowContainer={onShow}
               filter={settings.widgets?.[w.id]?.filter ?? ''}
               onFilter={(filter) => onChange({ ...settings, widgets: { ...settings.widgets, [w.id]: { ...settings.widgets?.[w.id], filter } } })}
               onDrag={startDrag(w.id)} onResizeDrag={startResize(w.id, w.sizes)}

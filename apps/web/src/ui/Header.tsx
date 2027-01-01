@@ -1,8 +1,9 @@
 import type { Container, ContainerAction, Widget } from '@lamplight/schema';
+import { useEffect, useRef } from 'react';
 import { t } from '../i18n.ts';
 import { Search } from './Search.tsx';
 
-export const PAGES = ['overview', 'tasks', 'storage', 'uptime', 'home', 'services'] as const;
+export const PAGES = ['overview', 'apps', 'tasks', 'storage', 'uptime', 'home', 'services', 'proxy'] as const;
 export type Page = (typeof PAGES)[number];
 
 export function Mark() {
@@ -32,10 +33,17 @@ interface Props {
 }
 
 export function Header({ page, containers, onShow, onContainer, onCustomize, onAdd, widgets, onAction, onPreset }: Props) {
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the row of pages scrolls; the open one should be in it.
+  useEffect(() => {
+    const row = nav.current;
+    const on = row?.querySelector<HTMLElement>('[data-on="1"]');
+    if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }, [page]);
   return (
-    <header className="hd">
+    <header className="hd" data-page={page}>
       <Mark />
-      <nav aria-label={t('head.views')}>
+      <nav ref={nav} aria-label={t('head.views')}>
         {PAGES.map((p) => (
           <a key={p} className="nav" href={`#${p}`} data-on={p === page ? '1' : '0'} aria-current={p === page ? 'page' : undefined}>
             {t(`nav.${p}`)}

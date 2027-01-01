@@ -1,5 +1,6 @@
 // Invented containers for the demo mode. The images are public software.
 import type { AgentReport, ContainerAction, RawContainer } from '@lamplight/schema';
+import { DEMO_PORTS } from './demo-proxy.ts';
 
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -36,7 +37,7 @@ export class DemoContainers {
       const up = !this.#stopped.has(name);
       const wave = 1 + 0.25 * Math.sin(seconds * 0.4 + i * 1.9);
       return {
-        id: name, name, image, project, service: project ? name : '', labels: {}, ports: [], unhealthy: up && this.#broken.has(name),
+        id: name, name, image, project, service: project ? name : '', labels: {}, ports: (DEMO_PORTS[name] ?? []).map(([, port]) => port), tcp: (DEMO_PORTS[name] ?? []).map(([inner, port]) => ({ private: inner, public: port })), unhealthy: up && this.#broken.has(name),
         state: up ? 'running' : 'exited',
         cpu: up ? cpu * wave : 0, ram: up ? ram * MB : 0, disk: up ? disk * MB * wave : 0, net: up ? net * MB * wave : 0,
       };

@@ -4,6 +4,8 @@
   },
   "/api/nginx/proxy-hosts": [
     {
+      "id": 1,
+      "forward_scheme": "http",
       "domain_names": [
         "media.example.net"
       ],
@@ -18,8 +20,16 @@
       "id": 1,
       "nice_name": "media.example.net",
       "expires_on": "2027-01-06T00:00:00Z",
-      "provider": "letsencrypt"
+      "provider": "letsencrypt",
+      "domain_names": [
+        "media.example.net"
+      ],
+      "meta": {
+        "certificate_key": "PRIVATE"
+      }
     }
   ],
-  "/api/nginx/certificates/1/renew": {}
+  "/api/nginx/certificates/1/renew": {},
+  "/api/nginx/access-lists": [],
+  "/api/nginx/proxy-hosts/1": true
 }
