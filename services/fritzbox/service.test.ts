@@ -20,7 +20,8 @@ test('fritzbox: bars per device for a signed-in user, in both directions', async
   assert.ok(body.type === 'options');
   const [down, up] = body.options.map((o) => o.body);
   assert.ok(down?.type === 'stacked' && up?.type === 'stacked');
-  assert.deepEqual(down.series.map((s) => [s.name, s.now]), [['laptop', '2.0'], ['television', '0.0']]);
+  assert.deepEqual(down.series.map((s) => [s.name, s.now]), [['laptop', '2.0'], ['television', '0.0'], [{ t: 'svc.test.rest' }, '0.0'], ['printer', '0.0']]);
+  assert.deepEqual(down.series.map((s) => !!s.rest), [false, false, true, false]);
   assert.deepEqual(down.points, [[2, 1], [2, 0]]);
   assert.deepEqual(up.points, [[1, 0], [1, 0]]);
   assert.ok(asked.filter((a) => a.path.startsWith('/api/')).every((a) => a.port === '' && a.headers.Authorization === 'AVM-SID 1234567890abcdef'));

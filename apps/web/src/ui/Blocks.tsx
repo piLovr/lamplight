@@ -7,6 +7,7 @@ import { ActionButton, DetailsDialog } from './Actions.tsx';
 import { Calendar } from './Calendar.tsx';
 import { address } from '../target.ts';
 import { ink } from '../ink.ts';
+import { stack } from '../series.ts';
 
 interface Props {
   body: Block;
@@ -73,7 +74,9 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
       );
     }
     case 'list': {
-      const shown = size === 's' ? 0 : size === 'w' ? 3 : 7;
+      // Where a person chose the rows, all of them are there, to scroll through.
+      const all = !!body.choose && (size === 'l' || size === 'x');
+      const shown = size === 's' ? 0 : size === 'w' ? 3 : all ? 500 : 7;
       const chosen = body.filters?.includes(filter) ? filter : '';
       const rows = body.rows.filter((r) => (!chosen || r.group === chosen) && (!r.late || size !== 'w') && !(body.choose && hidden?.includes(say(r.title))));
       const word = typeof body.number === 'object' && !('at' in body.number);
@@ -101,7 +104,7 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
                 </div>
               )}
               {body.note && <p className="note">{body.note}</p>}
-              {rows.slice(0, body.dots ? 2 : shown).map((row, i) => {
+              <div className="scroll" data-all={all ? '1' : '0'}>{rows.slice(0, body.dots ? 2 : shown).map((row, i) => {
                 const box = row.container ? container?.(row.container) : undefined;
                 const detail = box ? (box.running ? t('row.ram', { ram: bytes(box.ram) }) : t('status.exited')) : row.detail;
                 return (
@@ -121,7 +124,7 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
                   {row.action && row.on === undefined && !row.details && !box && <ActionButton action={row.action} onAction={onAction} />}
                 </div>
                 );
-              })}
+              })}</div>
               {details && <DetailsDialog title={say(details.title)} details={details.details!} onAction={onAction} onClose={() => setDetails(undefined)} />}
               {body.dots && (
                 <div className="dots">
@@ -162,8 +165,10 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
         </div>
       );
     case 'stacked': {
-      const off = body.series.map((s) => without.includes(say(s.name)));
-      const bars = body.points.slice(cols === 2 || size === 'w' ? -24 : -48).map((p) => p.map((v, j) => (off[j] ? 0 : v)));
+      // Settings decide which are in the widget at all; a click below only hides one for now.
+      const { series, points } = stack(body.series, body.points, hidden ?? [], say);
+      const off = series.map((s) => without.includes(say(s.name)));
+      const bars = points.slice(cols === 2 || size === 'w' ? -24 : -48).map((p) => p.map((v, j) => (off[j] ? 0 : v)));
       // Below half a unit the bars stay low, so that silence does not look busy.
       const max = Math.max(0.5, ...bars.map((p) => p.reduce((a, b) => a + b, 0)));
       return (
@@ -171,17 +176,18 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
           <div className="figure">
             <span className="big">{body.number}</span><span className="unit">{body.unit}</span>
             {size !== 'w' && <span className="mu el">{short(body.sub)}</span>}
+            {choice}
           </div>
           <div className="stack" aria-hidden="true">
             {bars.map((point, i) => (
               <div key={i}>
-                {point.map((v, j) => <i key={j} style={{ height: `${(v / max) * 100}%`, background: body.series[j]!.color }} />)}
+                {point.map((v, j) => v > 0 && <i key={j} style={{ height: `${(v / max) * 100}%`, background: series[j]!.color }} />)}
               </div>
             ))}
           </div>
           {size !== 'w' && (
-            <div className="legend">
-              {body.series.map((s, i) => {
+            <div className="picks" data-nodrag="1">
+              {series.map((s, i) => {
                 const name = say(s.name);
                 return (
                   <button key={name} className="tab" data-on={off[i] ? '0' : '1'} aria-pressed={!off[i]} onClick={() => setWithout(off[i] ? without.filter((n) => n !== name) : [...without, name])}>
@@ -189,7 +195,6 @@ export function Blocks({ body, size, cols, minimal, onAction, filter, onFilter, 
                   </button>
                 );
               })}
-              {choice}
             </div>
           )}
         </div>

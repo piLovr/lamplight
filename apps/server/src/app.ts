@@ -171,7 +171,7 @@ const settingsSchema = {
         type: 'object', additionalProperties: false,
         properties: {
           tabs: { type: 'array', maxItems: 12, items: id }, filter: { type: 'string', maxLength: 100 },
-          name: word(80), color: { type: 'string', pattern: '^#[0-9a-f]{6}$' }, without: { type: 'array', maxItems: 100, items: word(200) },
+          name: word(80), color: { type: 'string', pattern: '^#[0-9a-f]{6}$' }, without: { type: 'array', maxItems: 1000, items: word(200) },
           // A name alone, so that it cannot lead anywhere but to a page.
           site: { type: 'string', maxLength: 253, pattern: '^[\\w.-]+$' },
           // Only a logo Lamplight serves itself.

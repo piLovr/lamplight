@@ -23,7 +23,7 @@ export function Calendar({ onWithout, ...props }: Props) {
   return (
     <>
       <Days {...props} />
-      <div className="calendars" data-nodrag="1">
+      <div className="picks plain" data-nodrag="1">
         {calendars.map((c) => {
           const on = !without.includes(c.name);
           return (

@@ -86,11 +86,11 @@ export function newestFirst(before: number[], after: number[], shift: number): b
   return forward === backward ? undefined : backward < forward;
 }
 
-const COLORS = ['#ff8f8f', '#f2dc5a', '#7d86ff', '#7fdca4', '#d9a6f0', '#6cc9fd', '#ffb27a'];
+const COLORS = ['#ff8f8f', '#f2dc5a', '#7d86ff', '#7fdca4', '#d9a6f0', '#6cc9fd', '#ffb27a', '#5fd3c4', '#c8e06a', '#f49ac1', '#a3b8ff', '#e0c08a', '#b6e3a8', '#c79bff'];
 const REST = '#8d8a80';
 const BARS = 48;
 
-interface Line { name: Text; color: string; down: number[]; up: number[] }
+interface Line { name: Text; rest?: boolean; color: string; down: number[]; up: number[] }
 
 /** One line per name: a computer on cable and on wireless is listed twice by the box. */
 function byName(context: Context, usage: Usage[], names: Map<string, string>): Line[] {
@@ -112,7 +112,7 @@ function byName(context: Context, usage: Usage[], names: Map<string, string>): L
     if (key.startsWith('d:') && volume > 0) colors[key] ??= COLORS[Object.keys(colors).length] ?? REST;
   }
   return order.filter((o) => o.volume > 0).map(({ key, g }) => ({
-    name: key.startsWith('d:') ? key.slice(2) : t(key === 'own' ? 'box' : 'rest'),
+    name: key.startsWith('d:') ? key.slice(2) : t(key === 'own' ? 'box' : 'rest'), ...(key === 'rest' ? { rest: true } : {}),
     color: colors[key] ?? REST, down: added(g.down), up: added(g.up),
   }));
 }
@@ -147,10 +147,16 @@ async function devices(context: Context): Promise<{ live: View; top: View; down:
   const stacked = (direction: 'down' | 'up'): View['body'] => {
     const shown = lines.filter((l) => l[direction].length);
     const rows = shown.map((l) => bars(l[direction]).map(mbit));
+    // Whoever is quiet can be chosen too, and there is always a line for those left out.
+    const quiet = [...new Set(names.values())].filter((n) => n && !shown.some((l) => l.name === n)).sort((a, b) => a.localeCompare(b));
     const latest = shown.map((l) => mbit(l[direction].at(-1)!));
     return {
       type: 'stacked', number: short(sum(latest)), unit: 'Mbit/s', sub: t(`${direction}Split`),
-      series: shown.map((l, i) => ({ name: l.name, color: l.color, now: short(latest[i]!) })),
+      series: [
+        ...shown.map((l, i) => ({ name: l.name, color: l.color, now: short(latest[i]!), ...(l.rest ? { rest: true } : {}) })),
+        ...(shown.some((l) => l.rest) ? [] : [{ name: t('rest'), color: REST, now: short(0), rest: true }]),
+        ...quiet.map((name) => ({ name, color: (memory.colors as Record<string, string> | undefined)?.[`d:${name}`] ?? REST, now: short(0) })),
+      ],
       points: (rows[0] ?? []).map((_, i) => rows.map((r) => r[i]!)),
     };
   };
@@ -184,8 +190,8 @@ async function top(context: Context, names: Map<string, string>): Promise<View['
     options.push({
       id: String(s.id), label: span,
       body: {
-        type: 'list' as const, number: number!, unit: unit!, sub: hours <= 48 ? t('inHours', { count: Math.round(hours) }) : t('inDays', { count: Math.round(hours / 24) }),
-        rows: all.slice(0, 7).map((l) => ({ dot: l.color, title: l.name, value: amount(l.bytes), progress: l.bytes / (all[0]!.bytes || 1) })),
+        type: 'list' as const, choose: true, number: number!, unit: unit!, sub: hours <= 48 ? t('inHours', { count: Math.round(hours) }) : t('inDays', { count: Math.round(hours / 24) }),
+        rows: all.map((l) => ({ dot: l.color, title: l.name, value: amount(l.bytes), progress: l.bytes / (all[0]!.bytes || 1) })),
       },
     });
   }

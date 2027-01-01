@@ -20,6 +20,7 @@ const LOGOS: Record<string, string> = {
 };
 
 const DEVICES = [['Desktop', '#ff8f8f', 212], ['NAS', '#f2dc5a', 118], ['TV', '#7d86ff', 34], ['Phone', '#7fdca4', 9], ['Laptop', '#d9a6ff', 6]] as const;
+const QUIET = ['Camera', 'Console', 'Doorbell', 'Printer', 'Speaker', 'Tablet', 'Thermostat', 'Vacuum', 'Watch'];
 
 export class Demo implements Source {
   #started: number;
@@ -189,13 +190,13 @@ export class Demo implements Source {
           id, label: t(`demo.${id}`),
           body: {
             type: 'stacked' as const, number: String(Math.round(total(points.at(-1)!) * part)), unit: 'Mbit/s', sub: t(id === 'down' ? 'demo.split' : 'demo.splitUp'),
-            series: DEVICES.map((d, i) => ({ name: d[0], color: d[1], now: Math.round(points.at(-1)![i]! * part) })), points: points.map((p) => p.map((v) => v * part)),
+            series: [...DEVICES.map((d, i) => ({ name: d[0], color: d[1], now: Math.round(points.at(-1)![i]! * part) })), { name: t('demo.rest'), color: '#8d8a80', now: 0, rest: true }, ...QUIET.map((name) => ({ name, color: '#8d8a80', now: 0 }))], points: points.map((p) => p.map((v) => v * part)),
           },
         })) }],
         ['top', { type: 'options', options: ([['1', [92, 51, 14, 4, 2]], ['24', [118, 331, 62, 19, 8]]] as const).map(([hours, gb]) => ({
           id: hours, label: t('demo.hours', { count: hours }),
           body: {
-            type: 'list' as const, number: String(total([...gb])), unit: 'GB', sub: t('demo.lastHours', { count: hours }),
+            type: 'list' as const, choose: true, number: String(total([...gb])), unit: 'GB', sub: t('demo.lastHours', { count: hours }),
             rows: DEVICES.map((d, i) => ({ dot: d[1], title: d[0], value: `${gb[i]} GB`, progress: gb[i]! / Math.max(...gb), by: gb[i]! })).sort((x, y) => y.by - x.by).map(({ by: _, ...row }) => row),
           },
         })) }],

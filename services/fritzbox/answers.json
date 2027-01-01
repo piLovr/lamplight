@@ -41,7 +41,7 @@
       {
         "UID": "landevice2",
         "name": "television"
-      }
+      }, { "UID": "landevice3", "name": "printer" }
     ]
   },
   "/api/v0/monitor/online/subsets": [

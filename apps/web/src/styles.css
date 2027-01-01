@@ -133,9 +133,6 @@ body{margin:0;background:#10100f}
 .stack{flex:1;display:flex;align-items:stretch;gap:3px;min-height:0}
 .stack>div{flex:1;display:flex;flex-direction:column-reverse;gap:1px}
 .stack i{display:block;border-radius:1px}
-.legend{display:flex;flex-wrap:wrap;gap:4px 6px;max-height:52px;overflow:hidden}
-.ls .legend>.tab{display:flex;align-items:center;gap:6px}.ls .legend>.tab[data-on="0"] .dot{opacity:.35}
-.legend .filters{margin-left:auto}
 .kpis{display:flex;flex-wrap:wrap;gap:0 22px;height:48px;overflow:hidden}.kpis small{font-size:13px;margin-left:3px}
 .w{--l2:#f2dc5a}.ls[data-theme=light] .w{--l2:#a87f00}.ls .w[data-full="1"]{--l2:color-mix(in srgb,var(--ci) 60%,var(--c))}
 .line-0{color:var(--ice)}.line-1{color:var(--l2)}.line-none{color:var(--mut)}
@@ -438,5 +435,9 @@ body{margin:0;background:#10100f}
 @container ls (max-width:720px){.narrow{display:inline}}
 .cards.rooms{align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr))}
 .thing[data-off]{opacity:1}.thing[data-off] .row-main{opacity:.45}
-.calendars{display:flex;gap:2px;flex:none;margin:8px -8px 0;overflow-x:auto;scrollbar-width:none}.ls .calendars .tab{flex:none;display:flex;align-items:center;gap:6px;color:var(--ink);background:none}.ls .calendars .tab[data-on="0"]{color:var(--mut);text-decoration:line-through}.calendars .tab[data-on="0"] .dot{opacity:.35}
+.picks{display:flex;flex-wrap:wrap;gap:4px;flex:none;max-height:52px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--mut) transparent}.ls .picks .tab{display:flex;align-items:center;gap:6px;max-width:100%}.picks .tab[data-on="0"] .dot{opacity:.35}
+.picks.plain{margin:8px -8px 0;gap:2px}.ls .picks.plain .tab{color:var(--ink);background:none}.ls .picks.plain .tab[data-on="0"]{color:var(--mut);text-decoration:line-through}
+.figure>.filters{margin-left:auto}
+.scroll[data-all="0"]{display:contents}.scroll[data-all="1"]{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--mut) transparent}
+.chips+.pool{margin-top:8px}.pool{max-height:212px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--mut) transparent}
 .ls .entry{display:flex;align-items:center;gap:8px}.entry .row-line{flex:1;min-width:0}

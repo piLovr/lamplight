@@ -30,9 +30,11 @@ export function WidgetSettings({ widget, library, size, sites, settings, onChang
   const tabs = widget.views.map((v) => v.id);
   const people = [...new Set(widget.all.flatMap((v) => (v.body.type === 'list' ? (v.body.filters ?? []) : [])))];
   // Single rows or calendars that can be left out.
-  const parts = [...new Set(widget.all.flatMap(({ body: b }) => (b.type === 'list' && b.choose ? b.rows.map((r) => say(r.title)) : b.type === 'calendar' ? [...(b.calendars ?? []).map((c) => c.name), ...b.events.flatMap((e) => e.source ?? [])] : [])))];
+  const bodies = widget.all.flatMap(({ body: b }) => (b.type === 'options' ? b.options.map((o) => o.body) : [b]));
+  const stacked = bodies.some((b) => b.type === 'stacked');
+  const parts = [...new Set(bodies.flatMap((b) => (b.type === 'stacked' ? b.series.map((s) => say(s.name)) : b.type === 'list' && b.choose ? b.rows.map((r) => say(r.title)) : b.type === 'calendar' ? [...(b.calendars ?? []).map((c) => c.name), ...b.events.flatMap((e) => e.source ?? [])] : [])))];
   const without = pref.without ?? [];
-  const entries = parts.slice(0, 60);
+  const entries = parts.slice(0, 300);
   const calendars = widget.source === 'calendar';
   const copy = settings.copies?.some((c) => c.id === widget.id);
 
@@ -110,7 +112,13 @@ export function WidgetSettings({ widget, library, size, sites, settings, onChang
       {(entries.length > 1 || calendars) && (
         <div>
           <span className="label">{t(calendars ? 'calendar.which' : 'widget.entries')}</span>
-          <div className="chips">
+          {entries.length > 6 && (
+            <div className="chips">
+              <button className="b s" disabled={entries.every((e) => without.includes(e))} onClick={() => set({ without: [...new Set([...without, ...entries])] })}>{t('home.hideAll')}</button>
+              <button className="b s" disabled={!entries.some((e) => without.includes(e))} onClick={() => set({ without: without.filter((x) => !entries.includes(x)) })}>{t('home.showAll')}</button>
+            </div>
+          )}
+          <div className="chips pool">
             {entries.map((name) => {
               const on = !without.includes(name);
               return <button key={name} className="chip" data-on={on ? '1' : '0'} aria-pressed={on} onClick={() => set({ without: on ? [...without, name] : without.filter((x) => x !== name) })}>{name}</button>;
@@ -118,6 +126,7 @@ export function WidgetSettings({ widget, library, size, sites, settings, onChang
             {calendars && <button className="b" onClick={onSubscribe}>+ {t('calendar.subscribe')}</button>}
           </div>
           {calendars && <p className="mu sm">{t('calendar.hint')}</p>}
+          {stacked && <p className="mu sm">{t('widget.restHint')}</p>}
         </div>
       )}
       {people.length > 0 && (

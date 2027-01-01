@@ -70,6 +70,13 @@ export interface CalendarEvent {
   more?: boolean;
 }
 
+export interface Series {
+  name: Text;
+  color: string;
+  now: number | string;
+  rest?: boolean;
+}
+
 /** One of the calendars shown together. */
 export interface CalendarSource {
   name: string;
@@ -98,7 +105,8 @@ export type Block =
       gauges: { label: Text; value: string; unit: string; progress: number }[];
       foot: Text;
     }
-  | { type: 'stacked'; number: string; unit: string; sub: Text; series: { name: Text; color: string; now: number | string }[]; points: number[][] }
+  /** `points` has a value for each of the first series; those after them are quiet. What a person leaves out is added to the one marked `rest`. */
+  | { type: 'stacked'; number: string; unit: string; sub: Text; series: Series[]; points: number[][] }
   /** Curves over the same time, each under a figure of its own; a figure without a curve may follow. */
   | { type: 'lines'; figures: { value: string; unit: string; label: Text }[]; lines: number[][] }
   /** The same thing in several ways, such as three periods, with a switch inside the widget. */
