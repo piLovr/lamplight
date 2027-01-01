@@ -1,6 +1,15 @@
 {
   "/api/states": [
     {
+      "entity_id": "sensor.router_cpu",
+      "state": "72",
+      "attributes": {
+        "friendly_name": "Router CPU",
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    {
       "entity_id": "light.kitchen",
       "state": "off",
       "attributes": {
@@ -85,16 +94,6 @@
     }
   ],
   "/api/services/homeassistant/toggle": [],
-  "/api/template": [
-    [
-      "Kitchen",
-      [
-        "light.kitchen",
-        "lock.door",
-        "sensor.kitchen",
-        "cover.garage"
-      ]
-    ]
-  ],
+  "/api/template": "[[\"Kitchen\", [\"sensor.router_cpu\", \"light.kitchen\", \"lock.door\", \"sensor.kitchen\", \"cover.garage\"]]]",
   "/api/services/scene/turn_on": []
 }

@@ -561,7 +561,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
   app.get('/api/home', async (): Promise<HomeState> => ({ ...(demo ? demoHome.read() : await connections.home()), hidden: hiddenItems() }));
 
   app.put<{ Body: { hidden: string[] } }>(
-    '/api/home/hidden', { schema: { body: { type: 'object', additionalProperties: false, required: ['hidden'], properties: { hidden: { type: 'array', maxItems: 500, items: word(200) } } } } },
+    '/api/home/hidden', { schema: { body: { type: 'object', additionalProperties: false, required: ['hidden'], properties: { hidden: { type: 'array', maxItems: 5000, items: word(255) } } } } },
     async (req) => {
       store.set('home.hidden', req.body.hidden);
       return { ok: true };

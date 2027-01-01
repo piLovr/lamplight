@@ -31,6 +31,9 @@ function item(s: any) {
   }
 }
 
+/** A room's temperature, and not that of a router's or computer's processor standing in it. */
+const livable = (s: any) => s.state !== '' && Number(s.state) <= (s.attributes.unit_of_measurement === '°F' ? 115 : 46);
+
 /** Every meter: watts right now against the largest, and what was used so far. */
 function usage(states: any[], placed: Set<string>): HomeRoom | undefined {
   const of = (kind: string) => states.filter((s) => s.entity_id.startsWith('sensor.') && s.attributes?.device_class === kind && s.state !== '' && Number.isFinite(Number(s.state)));
@@ -117,7 +120,7 @@ export const connector: Connector = {
         const s = byId.get(id);
         if (!s || placed.has(id)) return [];
         placed.add(id);
-        if (value === undefined && s.attributes?.device_class === 'temperature' && !Number.isNaN(Number(s.state))) {
+        if (value === undefined && s.attributes?.device_class === 'temperature' && livable(s)) {
           value = `${s.state} ${s.attributes.unit_of_measurement ?? '°'}`;
           return [];
         }

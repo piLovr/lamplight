@@ -677,5 +677,8 @@
   "editor.ownPicture": "Eigenes Bild",
   "editor.autoHelp": "Lamplight nimmt das Logo aus seiner Bibliothek. Eine App kann auch ihr eigenes mitbringen.",
   "add.port": "Port {port}",
-  "add.noPort": "Kein Port"
+  "add.noPort": "Kein Port",
+  "home.hideAll": "Alles ausblenden",
+  "home.showAll": "Alles einblenden",
+  "home.allHidden": "Alles ist ausgeblendet. Über „Auswählen, was erscheint“ holst du zurück, was du sehen willst."
 }

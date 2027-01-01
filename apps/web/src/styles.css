@@ -436,3 +436,5 @@ body{margin:0;background:#10100f}
 .services .with-port{display:flex;flex-direction:column;text-align:left}
 .narrow{display:none;font-size:20px}
 @container ls (max-width:720px){.narrow{display:inline}}
+.cards.rooms{align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr))}
+.thing[data-off]{opacity:1}.thing[data-off] .row-main{opacity:.45}

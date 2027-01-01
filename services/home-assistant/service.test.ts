@@ -20,7 +20,7 @@ test('home assistant: rooms, scenes and a garage that is only shown', async () =
   assert.deepEqual(home.scenes, [{ id: 'scene.film', name: 'Film', on: true }]);
   const kitchen = home.rooms[0]!;
   assert.equal(kitchen.value, '20.1 °C');
-  assert.deepEqual(kitchen.items.map((i) => [i.id, i.on]), [['light.kitchen', false], ['lock.door', undefined], ['cover.garage', undefined]]);
+  assert.deepEqual(kitchen.items.map((i) => [i.id, i.on]), [['sensor.router_cpu', undefined], ['light.kitchen', false], ['lock.door', undefined], ['cover.garage', undefined]]);
   assert.equal(home.rooms[1]!.name, '');
   // The plugs are one card, the largest reading at its top.
   const energy = home.rooms.at(-1)!;
