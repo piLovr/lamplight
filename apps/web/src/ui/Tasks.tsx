@@ -1,3 +1,4 @@
+import { address } from '../target.ts';
 import type { Container, ContainerAction, Look, Machine, Tasks as Data } from '@lamplight/schema';
 import { Fragment, useState } from 'react';
 import type { Changes } from '../api.ts';
@@ -33,6 +34,7 @@ interface Props {
   icons: Look['icons'];
   onAction: (id: string, action: ContainerAction) => void;
   onChange: (changes: Changes) => void;
+  containerPage?: string;
 }
 
 /** Stopping is asked twice; starting and restarting are harmless enough. */
@@ -57,7 +59,7 @@ function ActionButton({ c, action, onAction }: { c: Container; action: Container
   );
 }
 
-export function Tasks({ focus, hostName, tasks: local, machines, icons, onAction, onChange }: Props) {
+export function Tasks({ containerPage, focus, hostName, tasks: local, machines, icons, onAction, onChange }: Props) {
   const [host, setHost] = useState('');
   const [by, setBy] = useState<By>('groups');
   const [metric, setMetric] = useState<Metric>('ram');
@@ -154,7 +156,15 @@ export function Tasks({ focus, hostName, tasks: local, machines, icons, onAction
         <div className="cell" data-level={child || undefined}>
           {editing && check(c.title, [c.key])}
           <Icon name={c.title} logo={c.logo} mode={icons} />
-          <button className="nm el" onClick={() => (editing ? setDialog(c.key) : setSelected(c.key))}>{c.title}</button>
+          {editing ? (
+            <input
+              key={c.title} className="fld name" defaultValue={c.title} maxLength={80} aria-label={t('tasks.nameOf', { name: c.name })}
+              onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }}
+              onBlur={(e) => { const name = e.currentTarget.value.trim(); if (name !== c.title) onChange({ [c.key]: { name: name || null } }); }}
+            />
+          ) : (
+            <button className="nm el" onClick={() => setSelected(c.key)}>{c.title}</button>
+          )}
           <span className="mu sm el tech">{c.name}</span>
         </div>
       </td>
@@ -351,6 +361,9 @@ export function Tasks({ focus, hostName, tasks: local, machines, icons, onAction
               {current.state === 'running' && <ActionButton c={current} action="restart" onAction={onAction} />}
               <ActionButton c={current} action={current.state === 'running' ? 'stop' : 'start'} onAction={onAction} />
               <button className="b s" onClick={() => setDialog(current.key)}>{t('tasks.editOne')}</button>
+              {containerPage && local?.containers.some((c) => c.id === current.id) && (
+                <a className="b s" href={address(containerPage.replace('{id}', current.id), location.hostname)} target="_blank" rel="noopener noreferrer">{t('portainer.edit')}</a>
+              )}
             </div>
           </aside>
         )}

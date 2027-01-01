@@ -1,0 +1,10 @@
+{
+  "url": "Metrics address, for example http://cloudflared:2000",
+  "help": "1. Start cloudflared with --metrics 0.0.0.0:2000, for example command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 run.\n2. Put the container and Lamplight on the network lamplight-apps.\n3. Enter http://<container name>:2000 here.",
+  "tunnel": "Tunnel",
+  "up": "up",
+  "off": "down",
+  "connections": "{count} connections to Cloudflare",
+  "down": "The tunnel is down",
+  "downText": "No connection to Cloudflare"
+}

@@ -4,5 +4,6 @@
   "color": "#c3afff",
   "images": [
     "bazarr"
-  ]
+  ],
+  "port": 6767
 }

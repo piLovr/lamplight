@@ -1,0 +1,8 @@
+{
+  "url": "Address",
+  "topic": "Topics, separated by commas",
+  "token": "Access token",
+  "help": "Enter the topics you publish to. The widget shows what was said in the last 24 hours, so everyone who sees your dashboard can read it. A token is only needed if your ntfy asks for one (ntfy token add). Times are shown in UTC.",
+  "messages": "Messages",
+  "lastDay": "in the last 24 hours"
+}

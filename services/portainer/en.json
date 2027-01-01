@@ -1,0 +1,9 @@
+{
+  "url": "Address, as your browser reaches it",
+  "token": "Access token",
+  "help": "1. In Portainer open your account (top right, My account) and add an access token.\n2. Use the plain http address (port 9000). With the self-signed certificate of port 9443 Lamplight refuses the connection.\n3. Enter an address your browser can open too: it is used for Edit in Portainer.",
+  "stacks": "Stacks",
+  "of": "of {total} stacks running",
+  "running": "running",
+  "stopped": "stopped"
+}

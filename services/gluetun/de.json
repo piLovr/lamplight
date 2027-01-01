@@ -1,0 +1,11 @@
+{
+  "url": "Adresse des Steuer-Servers, zum Beispiel http://gluetun:8000",
+  "apiKey": "API-Schlüssel",
+  "help": "Der Steuer-Server von Gluetun hört auf Port 8000.\n1. Erlaub Lamplight zu lesen: Häng unter /gluetun/auth/config.toml eine Datei ein mit einer Rolle, die auth = \"apikey\", deinen apikey und die Routen \"GET /v1/vpn/status\" und \"GET /v1/publicip/ip\" hat. Dann starte Gluetun neu.\n2. Häng Gluetun und Lamplight ins Netzwerk lamplight-apps, oder veröffentliche Port 8000.\n3. Trag hier denselben API-Schlüssel ein.",
+  "on": "an",
+  "off": "aus",
+  "ip": "Öffentliche Adresse",
+  "city": "Nahe",
+  "down": "Das VPN ist aus",
+  "downText": "Gluetun meldet, dass es nicht läuft"
+}

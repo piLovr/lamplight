@@ -1,0 +1,12 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "queue": "Warteschlange",
+  "paused": "angehalten",
+  "left": "noch {count}",
+  "pause": "Pause",
+  "resume": "Fortsetzen",
+  "done": "Fertig",
+  "lately": "letzte Downloads",
+  "failed": "gescheitert"
+}

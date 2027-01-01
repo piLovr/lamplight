@@ -1,0 +1,11 @@
+{
+  "url": "Adresse",
+  "user": "Administrator",
+  "password": "App-Passwort",
+  "help": "1. Melde dich als Administrator an, öffne Einstellungen, Sicherheit, und erstelle ein App-Passwort.\n2. Nextcloud antwortet nur unter Namen, denen es vertraut. Trag den Namen oder die Adresse von hier in trusted_domains in der config.php ein.\n3. Die App Monitoring (serverinfo) muss an sein, was sie von Haus aus ist.",
+  "server": "Server",
+  "active": "aktiv in den letzten 5 Minuten",
+  "users": "Benutzer",
+  "files": "Dateien",
+  "free": "Freier Platz"
+}

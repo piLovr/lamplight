@@ -1,0 +1,13 @@
+{
+  "url": "Adresse der REST-Schnittstelle, meist Port 8212",
+  "password": "Admin-Passwort",
+  "players": "Spieler",
+  "of": "von {max} Spielern, {fps} FPS",
+  "level": "Stufe {level}",
+  "server": "Server",
+  "playing": "spielt",
+  "fps": "Server-FPS",
+  "days": "Tage im Spiel",
+  "upFor": "Läuft seit",
+  "hours": "{count} Std."
+}

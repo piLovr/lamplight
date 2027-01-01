@@ -1,0 +1,18 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "open": "Offen",
+  "waiting": "offen",
+  "from": "Von {name}",
+  "approve": "Annehmen",
+  "decline": "Ablehnen",
+  "requestedBy": "Angefragt von",
+  "year": "Jahr",
+  "kind": "Art",
+  "series": "Serie",
+  "film": "Film",
+  "decided": "Entschieden",
+  "approved": "angenommen",
+  "declined": "abgelehnt",
+  "lately": "zuletzt"
+}

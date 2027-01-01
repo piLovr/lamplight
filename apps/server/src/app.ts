@@ -153,6 +153,8 @@ const settingsSchema = {
     sizes: { type: 'object', maxProperties: 200, additionalProperties: pick('s', 'w', 'l', 'x') },
     hidden: { type: 'array', maxItems: 200, items: id },
     added: { type: 'array', maxItems: 200, items: id },
+    welcomed: { type: 'boolean' },
+    language: pick('en', 'de'),
     widgets: {
       type: 'object', maxProperties: 200,
       additionalProperties: {
@@ -244,7 +246,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     const now = Date.now();
     const base = source.state(now, tasks);
     // Invented and real content are never mixed.
-    const own = demo ? { widgets: [], attention: [] } : connections.state(now);
+    const own: ReturnType<typeof connections.state> = demo ? { widgets: [], attention: [] } : connections.state(now);
     const others = demo ? { widgets: [], attention: [], list: [] } : { widgets: machines.widgets(now), attention: machines.attention(now), list: machines.list(now) };
     const watched = demo ? [] : [...storage.attention(), ...uptime.attention()];
     const about = demo ? [] : [
@@ -258,7 +260,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
       })),
     ];
     return {
-      ...base, tasks, machines: others.list, hostName: store.get<string>('host.name') || undefined,
+      ...base, tasks, machines: others.list, containerPage: own.containerPage, hostName: store.get<string>('host.name') || undefined,
       attention: [...base.attention, ...others.attention, ...watched, ...own.attention],
       widgets: [...about, ...(demo ? hostDevice(tasks) : []), ...base.widgets, ...others.widgets, ...own.widgets],
     };

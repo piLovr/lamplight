@@ -6,5 +6,6 @@
     "portainer-ce",
     "portainer-ee"
   ],
-  "darkLogo": true
+  "darkLogo": true,
+  "port": 9000
 }

@@ -1,0 +1,12 @@
+{
+  "host": "Server (Name oder Name:Port)",
+  "user": "Benutzer",
+  "password": "Passwort",
+  "help": "Veröffentliche den Port, oder häng diesen Container und Lamplight ins Netzwerk lamplight-apps und gib den Container-Namen ein. Ein Passwort brauchst du nur, wenn dein Server danach fragt. Geht auch mit Valkey.",
+  "now": "Jetzt",
+  "memory": "im Speicher",
+  "keys": "Schlüssel",
+  "clients": "Verbindungen",
+  "uptime": "Läuft seit",
+  "days": "{count} Tage"
+}

@@ -1,0 +1,20 @@
+{
+  "/api/v1/indexer": [
+    {
+      "id": 1,
+      "name": "Alpha",
+      "enable": true
+    },
+    {
+      "id": 2,
+      "name": "Beta",
+      "enable": true
+    }
+  ],
+  "/api/v1/indexerstatus": [
+    {
+      "indexerId": 2
+    }
+  ],
+  "/api/v1/health": []
+}

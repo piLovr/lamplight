@@ -1,0 +1,12 @@
+{
+  "url": "https://api.tailscale.com",
+  "apiKey": "API-Zugriffstoken",
+  "help": "1. Öffne in der Tailscale-Verwaltung Settings, Keys, und erzeuge ein API access token. Es gilt höchstens 90 Tage, dann verbindest du mit einem neuen.\n2. Trag als Adresse https://api.tailscale.com ein. Dieses Widget fragt Tailscale über das Internet, nicht deinen Container.",
+  "devices": "Rechner",
+  "of": "von {total} online",
+  "online": "online",
+  "away": "weg",
+  "update": "Update verfügbar",
+  "expiry": "Ein Tailscale-Schlüssel läuft ab",
+  "expiryText": "{name} verliert in einer Woche den Zugang"
+}

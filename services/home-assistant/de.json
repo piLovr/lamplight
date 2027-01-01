@@ -1,0 +1,9 @@
+{
+  "url": "Adresse",
+  "token": "Langlebiges Zugriffstoken",
+  "entities": "Anzuzeigende Entitäten, mit Komma getrennt",
+  "switches": "Schalter",
+  "on": "an",
+  "turnOn": "Einschalten",
+  "turnOff": "Ausschalten"
+}

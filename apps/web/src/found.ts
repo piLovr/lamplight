@@ -55,7 +55,13 @@ export function found(places: Place[], list: ServiceList): Found[] {
       return [];
     }
     const port = likelyPort(c, service.port);
-    return [{ key: c.key, service: service.id, name, address: !port || !place.address ? '' : service.fields.some((f) => f.id === 'host') ? place.address : `http://${place.address}:${port}` }];
+    if (service.fields.some((f) => f.id === 'host')) {
+      // A mail server is asked by name alone; a database needs the port that is published, or its container name.
+      const published = c.tcp?.find((p) => p.private === service.port)?.public;
+      const address = !service.port ? place.address : published ? `${place.address}:${published}` : place.address === HOST ? c.name : '';
+      return [{ key: c.key, service: service.id, name, address: place.address ? address! : '' }];
+    }
+    return [{ key: c.key, service: service.id, name, address: !port || !place.address ? '' : `http://${place.address}:${port}` }];
   }));
 }
 

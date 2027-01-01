@@ -1,0 +1,12 @@
+{
+  "/_all_dbs": [
+    "_users",
+    "notes"
+  ],
+  "/notes": {
+    "doc_count": 40,
+    "sizes": {
+      "file": 2500000
+    }
+  }
+}

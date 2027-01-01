@@ -1,0 +1,34 @@
+{
+  "/rest/config/folders": [
+    {
+      "id": "docs",
+      "label": "Documents",
+      "paused": false
+    }
+  ],
+  "/rest/config/devices": [
+    {
+      "deviceID": "me",
+      "name": "this"
+    },
+    {
+      "deviceID": "a",
+      "name": "laptop"
+    }
+  ],
+  "/rest/system/connections": {
+    "connections": {
+      "a": {
+        "connected": true
+      }
+    }
+  },
+  "/rest/system/status": {
+    "myID": "me"
+  },
+  "/rest/db/status": {
+    "state": "syncing",
+    "needBytes": 25,
+    "globalBytes": 100
+  }
+}

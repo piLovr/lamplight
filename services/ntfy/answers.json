@@ -1,0 +1,3 @@
+{
+  "/alerts/json": "{\"event\":\"open\",\"time\":1,\"topic\":\"alerts\"}\n{\"event\":\"message\",\"time\":1798630000,\"topic\":\"alerts\",\"title\":\"Backup\",\"message\":\"done\"}\n"
+}

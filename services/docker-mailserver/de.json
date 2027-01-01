@@ -1,0 +1,17 @@
+{
+  "host": "Mailserver (Name oder Adresse)",
+  "certificate": "Name auf dem Zertifikat, falls die Adresse oben anders ist",
+  "user": "Postfach",
+  "password": "Passwort",
+  "user2": "Zweites Postfach",
+  "password2": "Dessen Passwort",
+  "user3": "Drittes Postfach",
+  "password3": "Dessen Passwort",
+  "unread": "Ungelesen",
+  "unreadUnit": "ungelesen",
+  "in": "in {count} von {total} Postfächern",
+  "badLogin": "Anmeldung abgelehnt",
+  "silent": "keine Antwort",
+  "today": "Heute",
+  "arrived": "heute angekommen"
+}

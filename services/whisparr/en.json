@@ -1,0 +1,11 @@
+{
+  "url": "Address",
+  "apiKey": "API key",
+  "help": "The API key is in Whisparr under Settings, General, Security. The address is the one you open in the browser (port 6969).",
+  "queue": "Queue",
+  "inQueue": "in the queue",
+  "missingTab": "Missing",
+  "missing": "missing",
+  "stuck": "Whisparr needs a look",
+  "stuckText": "Downloads with a problem: {count}"
+}

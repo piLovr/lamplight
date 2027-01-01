@@ -1,0 +1,12 @@
+{
+  "url": "https://api.tailscale.com",
+  "apiKey": "API access token",
+  "help": "1. In the Tailscale admin console open Settings, Keys, and generate an API access token. It lasts at most 90 days, after which you connect again with a new one.\n2. As the address enter https://api.tailscale.com. This widget asks Tailscale over the internet, not your container.",
+  "devices": "Machines",
+  "of": "of {total} online",
+  "online": "online",
+  "away": "away",
+  "update": "update available",
+  "expiry": "A Tailscale key ends soon",
+  "expiryText": "{name} loses access within a week"
+}

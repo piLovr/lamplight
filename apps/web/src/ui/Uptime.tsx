@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api.ts';
 import { places } from '../found.ts';
-import { t } from '../i18n.ts';
+import { t, locale } from '../i18n.ts';
 import { usePoll } from '../usePoll.ts';
 
 const VIEWS = ['blocks', 'response', 'timeline', 'calendar', 'tiles'] as const;
@@ -13,7 +13,7 @@ const RANGES = ['24h', '30d', '90d'] as const;
 const share = (n?: number) => (n === undefined ? '–' : `${n.toFixed(2)}%`);
 const millis = (n?: number) => (n === undefined ? '–' : `${n} ms`);
 const level = (up: number | null) => (up === null ? 'none' : up === 1 ? 'ok' : up > 0.9 ? 'some' : 'down');
-const when = (at: number) => new Date(at * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (at: number) => new Date(at * 1000).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const duration = (seconds: number) => (seconds < 3600 ? `${Math.max(1, Math.round(seconds / 60))} min` : `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`);
 
 /** Response time as a line, bad stretches as upright marks. */

@@ -1,0 +1,12 @@
+{
+  "url": "Address, for example http://watchtower:8080",
+  "token": "API token",
+  "help": "1. Give Watchtower the environment variables WATCHTOWER_HTTP_API_METRICS=true and WATCHTOWER_HTTP_API_TOKEN=<a long random text>.\n2. Without WATCHTOWER_HTTP_API_PERIODIC_POLLS=true it stops updating on its schedule once the API is on, so set that too.\n3. Publish port 8080, or put Watchtower on the network lamplight-apps and use http://<container name>:8080.",
+  "last": "Last run",
+  "updated": "updated in the last run",
+  "scanned": "Checked",
+  "failed": "Failed",
+  "runs": "Runs since start",
+  "problem": "Updates failed",
+  "problemText": "Containers that could not be updated: {count}"
+}

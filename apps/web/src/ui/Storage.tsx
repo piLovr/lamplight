@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { api } from '../api.ts';
 import { rate } from '../format.ts';
 import { driveSize, PLANS } from '../raid.ts';
-import { t } from '../i18n.ts';
+import { t, locale } from '../i18n.ts';
 import { usePoll } from '../usePoll.ts';
 
 const time = (at: number, days: boolean) =>
-  new Date(at * 1000).toLocaleString('en-GB', { ...(days ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
+  new Date(at * 1000).toLocaleString(locale(), { ...(days ? { weekday: 'short' } : {}), hour: '2-digit', minute: '2-digit' });
 const size = (n: number) => (n >= 1e12 ? `${(n / 1e12).toFixed(1)} TB` : `${(n / 1e9).toFixed(0)} GB`);
 
 type Disk = Data['disks'][number];
@@ -182,9 +182,16 @@ export function Storage() {
                 {v.raid ? `${v.raid.level.toUpperCase().replace('RAID', 'RAID ')}, ` : ''}{t('storage.usable', { size: size(v.total) })}
                 {v.raid ? `, ${t(v.raid.active < v.raid.total ? 'storage.degraded' : 'storage.healthy')}` : ''}
               </p>
-              <div className="fill" data-full={v.used / v.total >= 0.9 ? '1' : '0'}><i style={{ width: `${(v.used / v.total) * 100}%` }} /></div>
+              <div className="bays">
+                {v.disks.map((d) => (
+                  <div key={d.name} className="bay" data-kind={d.rotational ? 'hdd' : 'ssd'} data-full={v.used / v.total >= 0.9 ? '1' : '0'}>
+                    <i style={{ height: `${(v.used / v.total) * 100}%` }} />
+                    <strong>{d.rotational ? 'HDD' : 'SSD'}</strong>
+                    <span className="mu sm">{d.name}</span>
+                  </div>
+                ))}
+              </div>
               <p>{t('storage.used', { percent: Math.round((v.used / v.total) * 100), used: size(v.used) })}</p>
-              <p className="mu sm">{v.disks.map((d) => d.name).join(', ')}</p>
             </section>
           ))}
         </div>

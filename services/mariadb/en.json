@@ -1,0 +1,9 @@
+{
+  "host": "Server (name, or name:port)",
+  "user": "User",
+  "password": "Password",
+  "help": "1. A user that may only read is enough: CREATE USER 'lamplight'@'%' IDENTIFIED BY '\u2026'; GRANT SELECT ON yourdatabase.* TO 'lamplight'@'%'; Only databases it may read are listed.\n2. Publish the port, or put this container and Lamplight on the network lamplight-apps and enter the container's name.",
+  "databases": "Databases",
+  "connections": "{count} connections",
+  "slow": "Slow queries"
+}

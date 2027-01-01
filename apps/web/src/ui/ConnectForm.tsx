@@ -15,6 +15,12 @@ interface Props {
 export function ConnectForm({ service, prefill, onDone }: Props) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  addStrings(service.id, service.strings, service.german);
+  const label = (key: string) => {
+    const full = `svc.${service.id}.${key}`;
+    const text = t(full);
+    return text === full ? undefined : text;
+  };
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -22,7 +28,7 @@ export function ConnectForm({ service, prefill, onDone }: Props) {
     setBusy(true);
     setMessage('');
     try {
-      addStrings(service.id, service.strings);
+      addStrings(service.id, service.strings, service.german);
       const added = await api.connect(service.id, name!, fields);
       onDone(added.error ? t('services.failed', { reason: added.error }) : '');
     } catch (error) {
@@ -38,9 +44,15 @@ export function ConnectForm({ service, prefill, onDone }: Props) {
         <span className="label">{t('services.name')} ({t('services.optional')})</span>
         <input className="fld" name="name" maxLength={80} placeholder={service.name} defaultValue={prefill?.name} />
       </label>
+      {label('help') && (
+        <details className="help" open>
+          <summary>{t('services.howTo')}</summary>
+          <p className="mu sm">{label('help')}</p>
+        </details>
+      )}
       {service.fields.map((f) => (
         <label key={f.id}>
-          <span className="label">{service.strings[f.id] ?? f.id}{f.optional ? ` (${t('services.optional')})` : ''}</span>
+          <span className="label">{label(f.id) ?? f.id}{f.optional ? ` (${t('services.optional')})` : ''}</span>
           {f.multiline ? (
             <textarea className="fld" name={f.id} rows={5} maxLength={2000} required={!f.optional} />
           ) : (

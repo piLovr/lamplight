@@ -94,6 +94,8 @@ export interface State {
   machines?: Machine[];
   /** What a person calls the machine Lamplight runs on. */
   hostName?: string;
+  /** Where a connected manager shows one container of this host; "{id}" stands for it. */
+  containerPage?: string;
   attention: Attention[];
   widgets: Widget[];
 }
@@ -135,6 +137,9 @@ export interface Settings {
   hidden: string[];
   /** Optional widgets a person added. */
   added?: string[];
+  language?: 'en' | 'de';
+  /** The first-start note was closed. */
+  welcomed?: boolean;
   widgets?: Record<string, WidgetPref>;
   /** Further widgets of the same thing, such as a second Jellyfin one. */
   copies?: { id: string; of: string }[];
@@ -254,6 +259,7 @@ export interface ServiceList {
     fields: { id: string; secret?: boolean; optional?: boolean; multiline?: boolean }[];
     /** The folder's language file. */
     strings: Record<string, string>;
+    german?: Record<string, string>;
   }[];
   /** `refresh` is how often it is asked while someone looks, in milliseconds. */
   connected: { id: string; service: string; name: string; address?: string; error?: string; refresh: number }[];

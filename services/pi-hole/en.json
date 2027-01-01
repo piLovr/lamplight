@@ -1,0 +1,15 @@
+{
+  "url": "Address, for example http://192.0.2.10:8080",
+  "password": "App password",
+  "help": "1. In Pi-hole open Settings, then Web interface / API. Switch to Expert and create an app password.\n2. To pause blocking from here, also switch on webserver.api.app_sudo under All settings. Without it the widget only reads.\n3. Enter the address of the web interface, not of the DNS port. If it publishes none, put Pi-hole and Lamplight on the network lamplight-apps and use http://<container name>.",
+  "today": "Today",
+  "blockedShare": "blocked today",
+  "queries": "Queries",
+  "blocked": "Blocked",
+  "clients": "Devices asking",
+  "lists": "Domains on the lists",
+  "off": "Pi-hole is not blocking",
+  "offText": "Blocking is switched off",
+  "pause": "Pause 5 min",
+  "enable": "Block again"
+}

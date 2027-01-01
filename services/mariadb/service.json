@@ -4,5 +4,6 @@
   "color": "#d9a27c",
   "images": [
     "mariadb"
-  ]
+  ],
+  "port": 3306
 }

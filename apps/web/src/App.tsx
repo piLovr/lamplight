@@ -1,10 +1,10 @@
 import type { Settings, State } from '@lamplight/schema';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, live } from './api.ts';
-import { addStrings, t } from './i18n.ts';
+import { addStrings, setLanguage, t } from './i18n.ts';
 import { AddService } from './ui/AddService.tsx';
 import { shown } from './widgets.ts';
-import { Customize } from './ui/Customize.tsx';
+import { Customize, fromPreset, PRESETS } from './ui/Customize.tsx';
 import { Home } from './ui/Home.tsx';
 import { Header, PAGES } from './ui/Header.tsx';
 import type { Page } from './ui/Header.tsx';
@@ -52,7 +52,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     // The strings of the services have to be there before their widgets.
     Promise.all([api.settings(), api.services()]).then(([next, list]) => {
-      for (const s of list.available) addStrings(s.id, s.strings);
+      for (const s of list.available) addStrings(s.id, s.strings, s.german);
       setSettings(next);
     }, onLogout);
     return live(setState, setConnected, onLogout);
@@ -100,6 +100,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   }, [look?.theme]);
 
   if (!settings || !look) return <div className="ls" data-theme="dark" />;
+  // Before anything below is drawn, so that all of it speaks the same language.
+  setLanguage(settings.language ?? 'en');
 
   return (
     <div
@@ -115,6 +117,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           onContainer={(id, action) => run(api.container(id, action))}
           onCustomize={() => setCustomize(true)}
           onAdd={() => setAdding(true)}
+          widgets={state?.widgets ?? []}
+          onAction={act}
+          onPreset={(name) => { const preset = PRESETS.find(([n]) => n === name); if (preset) save({ ...settings, look: fromPreset(look, preset[1]) }); }}
           onLogout={async () => {
             await flush();
             await api.logout().catch(() => {});
@@ -125,7 +130,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           {!connected && <p role="status" className="notice">{t('error.offline')}</p>}
           {failed && <p role="alert" className="notice">{t('error.failed')}</p>}
           {page === 'tasks' ? (
-            state && <Tasks focus={focus} hostName={state.hostName} tasks={state.tasks} machines={state.machines ?? []} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
+            state && <Tasks containerPage={state.containerPage} focus={focus} hostName={state.hostName} tasks={state.tasks} machines={state.machines ?? []} icons={look.icons} onAction={(id, action) => run(api.container(id, action))} onChange={(c) => run(api.override(c))} />
           ) : page === 'storage' ? (
             <Storage />
           ) : page === 'uptime' ? (

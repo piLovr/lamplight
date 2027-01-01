@@ -1,0 +1,16 @@
+{
+  "url": "Address",
+  "apiKey": "API key",
+  "help": "The API key is in Syncthing under Actions, Settings, General. The address is the one of its web interface (port 8384). In Docker the interface must listen on 0.0.0.0:8384, which the official image does.",
+  "folders": "Folders",
+  "devices": "Devices",
+  "inSync": "of {total} folders in sync",
+  "online": "of {total} connected",
+  "paused": "paused",
+  "failed": "error",
+  "upToDate": "up to date",
+  "connected": "connected",
+  "away": "away",
+  "problem": "Syncthing has a problem",
+  "problemText": "Folder {name} reports an error"
+}

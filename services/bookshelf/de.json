@@ -1,0 +1,11 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "help": "Den API-Schlüssel findest du in Bookshelf unter Settings, General, Security. Die Adresse ist die aus dem Browser (Port 8787).",
+  "queue": "Warteschlange",
+  "inQueue": "in der Warteschlange",
+  "missingTab": "Fehlt",
+  "missing": "fehlen",
+  "stuck": "Bookshelf braucht einen Blick",
+  "stuckText": "Downloads mit Problem: {count}"
+}

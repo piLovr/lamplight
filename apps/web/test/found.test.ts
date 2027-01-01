@@ -20,3 +20,10 @@ test('the port follows the TCP mapping, not a UDP port with the same number', ()
   assert.equal(likelyPort({ ports: [8212, 8213, 27016], tcp: [{ private: 8212, public: 8213 }] }, 8212), 8213);
   assert.equal(likelyPort({ ports: [27016], tcp: [] }, 8212), 8212);
 });
+
+test('a database is offered with its published port, or by its container name', () => {
+  const box = (tcp: { private: number; public: number }[]) => ({ key: 'db', id: 'db', name: 'db-1', title: 'db', state: 'running', known: 'postgres', ports: [], tcp }) as never;
+  const list = { connected: [], available: [{ id: 'postgres', name: 'PostgreSQL', port: 5432, fields: [{ id: 'host' }], strings: {} }] };
+  assert.equal(found(places([box([{ private: 5432, public: 15432 }])], []), list)[0]!.address, 'host.docker.internal:15432');
+  assert.equal(found(places([box([])], []), list)[0]!.address, 'db-1');
+});

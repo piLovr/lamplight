@@ -1,4 +1,4 @@
-import type { Container, ContainerAction } from '@lamplight/schema';
+import type { Container, ContainerAction, Widget } from '@lamplight/schema';
 import { t } from '../i18n.ts';
 import { Search } from './Search.tsx';
 
@@ -27,9 +27,12 @@ interface Props {
   onCustomize: () => void;
   onAdd: () => void;
   onLogout: () => void;
+  widgets: Widget[];
+  onAction: (target: string, action: string) => void;
+  onPreset: (name: string) => void;
 }
 
-export function Header({ page, containers, onShow, onContainer, onCustomize, onAdd, onLogout }: Props) {
+export function Header({ page, containers, onShow, onContainer, onCustomize, onAdd, onLogout, widgets, onAction, onPreset }: Props) {
   return (
     <header className="hd">
       <Mark />
@@ -40,7 +43,7 @@ export function Header({ page, containers, onShow, onContainer, onCustomize, onA
           </a>
         ))}
       </nav>
-      <Search containers={containers} onShow={onShow} onContainer={onContainer} onAdd={onAdd} onCustomize={onCustomize} />
+      <Search containers={containers} onShow={onShow} onContainer={onContainer} onAdd={onAdd} onCustomize={onCustomize} widgets={widgets} onAction={onAction} onPreset={onPreset} />
       <button className="b" onClick={onLogout}>{t('head.logout')}</button>
       <button className="b" onClick={onCustomize}>{t('head.customize')}</button>
       <button className="b p" onClick={onAdd}>{t('add.widget')}</button>

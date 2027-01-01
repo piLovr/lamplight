@@ -4,7 +4,9 @@ import { found, places } from '../found.ts';
 import type { ServiceList } from '@lamplight/schema';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.ts';
-import { t } from '../i18n.ts';
+import { count, t } from '../i18n.ts';
+import { Detected } from './Detected.tsx';
+import { Sources } from './Sources.tsx';
 import { APP_BRIEF } from '../brief.ts';
 import { copy } from '../theme.ts';
 import { ConnectForm } from './ConnectForm.tsx';
@@ -51,8 +53,10 @@ export function Services({ containers, machines, hostName }: { containers: Conta
 
   return (
     <>
-      <h1 className="h1">{t('nav.services')}</h1>
+      <h1 className="h1">{count('services.headline', list.connected.length)}</h1>
+      <p className="mu">{t('services.looks')}</p>
       {message && <p role="alert" className="notice">{message}</p>}
+      <Sources containers={containers} machines={machines} list={list} onOpen={(id) => open(id)} />
       <Machines machines={machines} hostName={hostName} />
       <section className="pn">
         <h2 className="h2">{t('services.connected')}</h2>
@@ -91,18 +95,7 @@ export function Services({ containers, machines, hostName }: { containers: Conta
           </div>
         ))}
       </section>
-      {here.length > 0 && (
-        <section className="pn">
-          <h2 className="h2">{t('services.found')}</h2>
-          {here.map((f) => (
-            <div key={f.key} className="connected">
-              <Icon name={f.name} logo={logoOf(f.service)} mode="logo" />
-              <span className="grow el">{f.name}</span>
-              <button className="b s" aria-label={`${t('services.save')} ${f.name}`} onClick={() => open(f.service, f.key)}>{t('services.save')}</button>
-            </div>
-          ))}
-        </section>
-      )}
+      <Detected containers={containers} machines={machines} list={list} onOpen={open} />
       <section className="pn">
         <h2 className="h2">{t('services.add')}</h2>
         <div className="services">

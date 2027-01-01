@@ -3,11 +3,11 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { lookup } from 'node:dns/promises';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isIP } from 'node:net';
+import { connect as connectPlain, isIP } from 'node:net';
 import { connect } from 'node:tls';
 import { pathToFileURL } from 'node:url';
 import type { Attention, Home, ServiceList, Widget } from '@lamplight/schema';
-import type { Connector, Context, Data, Request, Talk } from '../../../packages/schema/src/connector.ts';
+import type { Connector, Context, Data, Request, Socket, Talk } from '../../../packages/schema/src/connector.ts';
 import { logoUrl } from './catalog.ts';
 import { events } from './ics.ts';
 import type { Service } from './catalog.ts';
@@ -65,8 +65,38 @@ const dial: Dial = (host, port, certificate) =>
     }));
   });
 
+export type Open = (host: string, port: number) => Promise<Socket>;
+
+const open: Open = (host, port) =>
+  new Promise((resolve, reject) => {
+    const socket = connectPlain({ host, port });
+    let got = Buffer.alloc(0);
+    let waiting: (() => void) | undefined;
+    let dead = false;
+    const end = () => { dead = true; waiting?.(); reject(new Problem('no answer')); };
+    socket.setTimeout(8000, () => socket.destroy());
+    socket.on('data', (data) => { got = Buffer.concat([got, data as Buffer]); if (got.length > 1_000_000) socket.destroy(); waiting?.(); });
+    socket.on('error', end).on('close', end);
+    /** Waits until `cut` says how much of what arrived is the next piece. */
+    const take = (cut: () => number) => new Promise<Buffer>((done, fail) => {
+      const look = () => {
+        const length = cut();
+        if (length >= 0) { waiting = undefined; done(got.subarray(0, length)); got = got.subarray(length); }
+        else if (dead) fail(new Problem('no answer'));
+      };
+      waiting = look;
+      look();
+    });
+    socket.once('connect', () => resolve({
+      write: (data) => void socket.write(data),
+      read: (length) => take(() => (got.length >= length ? length : -1)),
+      line: async () => (await take(() => { const at = got.indexOf('\r\n'); return at < 0 ? -1 : at + 2; })).toString().slice(0, -2),
+      close: () => socket.destroy(),
+    }));
+  });
+
 export function context(
-  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(), talk: Dial = dial,
+  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(), talk: Dial = dial, socket: Open = open,
 ): Context {
   const ask = async (path: string, options: Request = {}) => {
     const json = options.body !== undefined && typeof options.body !== 'string';
@@ -89,7 +119,7 @@ export function context(
   };
   const text = async (path: string, options?: Request) => (await ask(path, options)).text();
   return {
-    fields, memory, now, text, talk,
+    fields, memory, now, text, talk, socket,
     events: (ics, color) => events(ics, now, color),
     bytes: async (path, options) => {
       const res = await ask(path, options);
@@ -116,7 +146,7 @@ export function page(url: string | undefined): string | undefined {
 
 const reason = (error: unknown) => (error instanceof Problem ? error.message : 'the answer was not understood');
 
-export type Connectors = Map<string, { service: Service; connector: Connector; strings: Record<string, string> }>;
+export type Connectors = Map<string, { service: Service; connector: Connector; strings: Record<string, string>; german?: Record<string, string> }>;
 
 export async function loadConnectors(dir: string, catalog: Service[]): Promise<Connectors> {
   const found: Connectors = new Map();
@@ -124,8 +154,9 @@ export async function loadConnectors(dir: string, catalog: Service[]): Promise<C
     const file = join(dir, service.id, 'service.ts');
     if (!existsSync(file)) continue;
     const { connector } = (await import(pathToFileURL(file).href)) as { connector: Connector };
-    const strings = JSON.parse(readFileSync(join(dir, service.id, 'en.json'), 'utf8')) as Record<string, string>;
-    found.set(service.id, { service, connector, strings });
+    const read = (file: string) => JSON.parse(readFileSync(join(dir, service.id, file), 'utf8')) as Record<string, string>;
+    const german = existsSync(join(dir, service.id, 'de.json')) ? read('de.json') : undefined;
+    found.set(service.id, { service, connector, strings: read('en.json'), german });
   }
   return found;
 }
@@ -201,8 +232,8 @@ export class Connections {
   /** What can be connected and what is. Secrets stay here. */
   list(): ServiceList {
     return {
-      available: [...this.#connectors.values()].map(({ service, connector, strings }) => ({
-        id: service.id, name: service.name, logo: logoUrl(service), port: service.port, tile: service.kind === 'Tile' || undefined, fields: connector.fields, strings,
+      available: [...this.#connectors.values()].map(({ service, connector, strings, german }) => ({
+        id: service.id, name: service.name, logo: logoUrl(service), port: service.port, tile: service.kind === 'Tile' || undefined, fields: connector.fields, strings, german,
       })),
       connected: this.#saved().map((c) => {
         // An address that is itself a password, such as a calendar link, stays here.
@@ -282,9 +313,10 @@ export class Connections {
    * Widgets from the last answers. Services are only asked while someone is
    * looking: a call starts the next round for whatever is older than `age`.
    */
-  state(now: number, age = REFRESH.usual): { widgets: Widget[]; attention: Attention[] } {
+  state(now: number, age = REFRESH.usual): { widgets: Widget[]; attention: Attention[]; containerPage?: string } {
     const widgets: Widget[] = [];
     const attention: Attention[] = [];
+    let containerPage: string | undefined;
     for (const saved of this.#saved()) {
       const entry = this.#connectors.get(saved.service);
       if (!entry) continue;
@@ -308,11 +340,13 @@ export class Connections {
       }
       const { alerts = [], active, views, waiting } = cache.data;
       const level = (['error', 'warning', 'info'] as const).find((l) => alerts.some((a) => a.level === l));
+      const manager = cache.data.containerPage && page(this.#open(saved.sealed).url);
+      if (manager) containerPage ??= manager + cache.data.containerPage;
       const logo = cache.data.icon && connector.image ? `/api/image/${saved.id}/${APP_ICON}` : base.logo;
       widgets.push({ ...base, logo, active, views: views.map((v) => withPictures(saved.id, v)), ...(level ? { level } : {}), ...(waiting ? { waiting } : {}) });
       attention.push(...alerts.map((a) => ({ ...a, id: `${saved.id}~${a.id}`, actions: a.actions ?? [] })));
     }
-    return { widgets, attention };
+    return { widgets, attention, containerPage };
   }
 
   /** A cover of the last answer, fetched with the connection's own key. */

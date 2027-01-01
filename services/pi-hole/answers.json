@@ -1,0 +1,24 @@
+{
+  "/api/auth": {
+    "session": {
+      "valid": true,
+      "sid": "s1"
+    }
+  },
+  "/api/stats/summary": {
+    "queries": {
+      "total": 1200,
+      "blocked": 300,
+      "percent_blocked": 25.0
+    },
+    "clients": {
+      "active": 7
+    },
+    "gravity": {
+      "domains_being_blocked": 90000
+    }
+  },
+  "/api/dns/blocking": {
+    "blocking": "enabled"
+  }
+}

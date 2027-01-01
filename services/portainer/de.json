@@ -1,0 +1,9 @@
+{
+  "url": "Adresse, wie dein Browser sie erreicht",
+  "token": "Zugriffstoken",
+  "help": "1. Öffne in Portainer dein Konto (oben rechts, My account) und leg ein Zugriffstoken an.\n2. Nimm die einfache http-Adresse (Port 9000). Das selbst signierte Zertifikat von Port 9443 lehnt Lamplight ab.\n3. Trag eine Adresse ein, die auch dein Browser öffnen kann: Sie dient für „In Portainer bearbeiten“.",
+  "stacks": "Stacks",
+  "of": "von {total} Stacks laufen",
+  "running": "läuft",
+  "stopped": "gestoppt"
+}

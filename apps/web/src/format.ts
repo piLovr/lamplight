@@ -1,4 +1,5 @@
-const number = (n: number, digits: number) => n.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+import { locale } from './i18n.ts';
+const number = (n: number, digits: number) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const bytes = (n: number) =>
   n >= 1024 ** 3 ? `${number(n / 1024 ** 3, 1)} GB` : `${number(n / 1024 ** 2, 0)} MB`;

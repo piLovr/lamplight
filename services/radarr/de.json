@@ -1,0 +1,13 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "queue": "Warteschlange",
+  "soon": "Demnächst",
+  "inQueue": "in der Warteschlange",
+  "next14": "in den nächsten 14 Tagen",
+  "stuck": "Radarr braucht einen Blick",
+  "stuckText": "Downloads mit Problem: {count}",
+  "library": "Bibliothek",
+  "missing": "fehlen",
+  "inLibrary": "In der Bibliothek"
+}

@@ -1,0 +1,12 @@
+{
+  "url": "Adresse",
+  "user": "Benutzername",
+  "password": "Passwort",
+  "agenda": "Liste",
+  "week": "Woche",
+  "month": "Monat",
+  "collections": "Sammlungen",
+  "contactsIn": "Kontakte, {count} Kalender",
+  "entries": "{count} Einträge",
+  "contacts": "{count} Kontakte"
+}

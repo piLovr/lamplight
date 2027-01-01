@@ -1,0 +1,20 @@
+{
+  "/ocs/v2.php/apps/serverinfo/api/v1/info": {
+    "ocs": {
+      "data": {
+        "nextcloud": {
+          "system": {
+            "freespace": 250000000000.0
+          },
+          "storage": {
+            "num_users": 3,
+            "num_files": 4200
+          }
+        },
+        "activeUsers": {
+          "last5minutes": 1
+        }
+      }
+    }
+  }
+}

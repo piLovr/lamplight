@@ -4,5 +4,6 @@
   "color": "#ffa098",
   "images": [
     "pihole/pihole"
-  ]
+  ],
+  "port": 80
 }

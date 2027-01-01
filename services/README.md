@@ -11,7 +11,8 @@ A service that shows live data also has:
 
 - `service.ts`: exports `connector` with the fields to ask for, `poll` and optionally `act`. See
   [`connector.ts`](../packages/schema/src/connector.ts). Import only types from outside the folder.
-- `en.json`: its strings, including a label for each field.
+- `en.json` and `de.json`: its strings, including a label for each field. A `help` string is shown above the form
+  and says where the key comes from.
 - `answers.json` and `service.test.ts`: answers by path, and a test against them. The present answers are written
   by hand after the documented APIs; replace them with real ones, with invented content, when you have them.
 

@@ -1,0 +1,12 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "help": "Den API-Schlüssel findest du in Bazarr unter Settings, General, Security. Die Adresse ist die aus dem Browser (Port 6767).",
+  "missing": "Fehlt",
+  "subtitles": "Untertitel fehlen",
+  "episodes": "Folgen",
+  "movies": "Filme",
+  "providers": "Anbieter mit Problemen",
+  "problem": "Bazarr braucht einen Blick",
+  "problemText": "Probleme: {count}"
+}

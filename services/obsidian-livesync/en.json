@@ -1,0 +1,9 @@
+{
+  "url": "CouchDB address, for example http://192.0.2.10:5984",
+  "user": "User",
+  "password": "Password",
+  "help": "These are the user and password of the CouchDB behind LiveSync (COUCHDB_USER and COUCHDB_PASSWORD). Only sizes and document counts are read, never your notes.",
+  "vaults": "Databases",
+  "count": "in {count} databases",
+  "documents": "{count} documents"
+}

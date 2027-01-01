@@ -1,0 +1,20 @@
+{
+  "/api/v3/queue": {
+    "totalRecords": 1,
+    "records": [
+      {
+        "title": "Northern.Light",
+        "size": 100,
+        "sizeleft": 25
+      }
+    ]
+  },
+  "/api/v3/wanted/missing": {
+    "totalRecords": 3,
+    "records": [
+      {
+        "title": "The Harbour"
+      }
+    ]
+  }
+}

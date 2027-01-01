@@ -11,5 +11,7 @@
   "unreadUnit": "unread",
   "in": "in {count} of {total} mailboxes",
   "badLogin": "login refused",
-  "silent": "no answer"
+  "silent": "no answer",
+  "today": "Today",
+  "arrived": "arrived today"
 }

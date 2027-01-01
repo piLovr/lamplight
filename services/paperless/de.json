@@ -1,0 +1,7 @@
+{
+  "url": "Adresse",
+  "token": "API-Token",
+  "help": "Öffne in Paperless dein Profil (oben rechts, Mein Profil) und kopier das API-Token. Die Adresse ist die aus dem Browser (im Container Port 8000).",
+  "new": "Neu",
+  "inInbox": "im Eingang, {total} Dokumente"
+}

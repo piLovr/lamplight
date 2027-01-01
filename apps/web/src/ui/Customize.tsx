@@ -5,7 +5,7 @@ import { t } from '../i18n.ts';
 import { copy, readTheme, themeBrief, themeText } from '../theme.ts';
 import { hasPicture, uploadPicture } from '../wallpaper.ts';
 
-const PRESETS: [string, Partial<Look>, string[]][] = [
+export const PRESETS: [string, Partial<Look>, string[]][] = [
   ['lights', {}, ['#10100f', '#1f1f1d', '#9db4ff', '#f7d54a', '#1f1f1d']],
   ['glass', { surface: 'glass', wallpaper: 'ridge', corners: 26 }, ['linear-gradient(#f2a27f 0 38%, #a8456f 38% 66%, #2b1d3f 66%)', '#4a3040cc', '#9db4ffd9', '#4a3040cc', '#4a3040cc']],
   ['tinted', { surface: 'glass', color: 'service', wallpaper: 'tide', corners: 26 }, ['linear-gradient(#8fd8d2 0 38%, #1c7f97 38% 66%, #0b3a58 66%)', '#466e55c0', '#9db4ffe0', '#f7d54ae0', '#6e4639c0']],
@@ -15,7 +15,7 @@ const PRESETS: [string, Partial<Look>, string[]][] = [
 ];
 
 // A preset leaves alone what is a matter of habit rather than looks.
-const fromPreset = (look: Look, preset: Partial<Look>): Look => ({
+export const fromPreset = (look: Look, preset: Partial<Look>): Look => ({
   ...DEFAULT_LOOK, icons: look.icons, grow: look.grow, gaps: look.gaps, activeFirst: look.activeFirst, ...preset,
 });
 
@@ -125,6 +125,16 @@ export function Customize({ settings, onChange, onClose }: { settings: Settings;
         {group('gaps', ['fill', 'keep'], t(`hint.gaps.${look.gaps}`))}
         {group('activeFirst', [false, true], t('hint.activeFirst'))}
         {group('corners', [8, 16, 26])}
+        <div>
+          <span className="label">{t('set.language')}</span>
+          <div className="chips">
+            {(['en', 'de'] as const).map((x) => (
+              <button key={x} className="chip" data-on={(settings.language ?? 'en') === x ? '1' : '0'} aria-pressed={(settings.language ?? 'en') === x} onClick={() => onChange({ ...settings, language: x })}>
+                {t(`set.language.${x}`)}
+              </button>
+            ))}
+          </div>
+        </div>
         <ThemeFile look={look} onChange={set} />
       </div>
     </dialog>

@@ -1,0 +1,14 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "now": "Jetzt",
+  "watching": "schauen",
+  "history": "Verlauf",
+  "people": "Personen",
+  "recent": "Neu",
+  "playsToday": "Wiedergaben heute",
+  "online": "von {total} online",
+  "plays": "{count} diese Woche",
+  "hoursAgo": "vor {count} Std.",
+  "daysAgo": "vor {count} T."
+}

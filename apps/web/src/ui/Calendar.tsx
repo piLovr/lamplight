@@ -1,6 +1,6 @@
 import type { Block, CalendarEvent, Size } from '@lamplight/schema';
 import { byDay, dayKey, monthGrid } from '../calendar.ts';
-import { t } from '../i18n.ts';
+import { t, locale } from '../i18n.ts';
 
 interface Props {
   body: Extract<Block, { type: 'calendar' }>;
@@ -8,8 +8,8 @@ interface Props {
   cols: number;
 }
 
-const clock = (at: string) => (at.length > 10 ? new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
-const label = (day: Date) => day.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' });
+const clock = (at: string) => (at.length > 10 ? new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '');
+const label = (day: Date) => day.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' });
 const Dot = ({ e }: { e: CalendarEvent }) => <i className="dot" style={{ background: e.color ?? '#8ac1ff' }} />;
 
 export function Calendar({ body, size, cols }: Props) {

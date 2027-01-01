@@ -1,0 +1,8 @@
+{
+  "url": "Adresse",
+  "topic": "Themen, mit Komma getrennt",
+  "token": "Zugriffstoken",
+  "help": "Trag die Themen ein, an die du sendest. Das Widget zeigt, was in den letzten 24 Stunden kam, also kann das jeder lesen, der dein Dashboard sieht. Ein Token brauchst du nur, wenn dein ntfy danach fragt (ntfy token add). Zeiten stehen in UTC.",
+  "messages": "Nachrichten",
+  "lastDay": "in den letzten 24 Stunden"
+}

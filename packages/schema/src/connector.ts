@@ -29,6 +29,16 @@ export interface Talk {
   close(): void;
 }
 
+/** A connection without encryption, for a database that speaks its own protocol on the home network. */
+export interface Socket {
+  write(data: Uint8Array | string): void;
+  /** Exactly this many bytes. */
+  read(length: number): Promise<Uint8Array>;
+  /** Up to the next line end, without it. */
+  line(): Promise<string>;
+  close(): void;
+}
+
 export interface Context {
   /** What the person entered, secrets included. */
   fields: Record<string, string>;
@@ -39,6 +49,7 @@ export interface Context {
   bytes(path: string, request?: Request): Promise<{ type: string; data: Uint8Array }>;
   /** `certificate` is the name the certificate is for, where the address is another. */
   talk(host: string, port: number, certificate?: string): Promise<Talk>;
+  socket(host: string, port: number): Promise<Socket>;
   /** The events of an iCal file from a week ago to two months ahead. */
   events(ics: string, color?: string): CalendarEvent[];
   /** A string from the folder's language file. */
@@ -62,6 +73,8 @@ export interface Data {
   /** Where the service's own logo is, as a path on it; `image` fetches it. */
   icon?: string;
   views: Widget['views'];
+  /** Where this service shows one container, as a path with "{id}" for the container. */
+  containerPage?: string;
   alerts?: Alert[];
   /** How many things wait for a person. */
   waiting?: number;

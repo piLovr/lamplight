@@ -1,0 +1,12 @@
+{
+  "url": "Address",
+  "apiKey": "API key",
+  "help": "The API key is in Bazarr under Settings, General, Security. The address is the one you open in the browser (port 6767).",
+  "missing": "Missing",
+  "subtitles": "subtitles missing",
+  "episodes": "Episodes",
+  "movies": "Movies",
+  "providers": "Providers with trouble",
+  "problem": "Bazarr needs a look",
+  "problemText": "Health problems: {count}"
+}

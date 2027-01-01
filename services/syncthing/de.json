@@ -1,0 +1,16 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "help": "Den API-Schlüssel findest du in Syncthing unter Aktionen, Einstellungen, Allgemein. Die Adresse ist die seiner Weboberfläche (Port 8384). In Docker muss sie auf 0.0.0.0:8384 hören, was das offizielle Image tut.",
+  "folders": "Ordner",
+  "devices": "Geräte",
+  "inSync": "von {total} Ordnern synchron",
+  "online": "von {total} verbunden",
+  "paused": "angehalten",
+  "failed": "Fehler",
+  "upToDate": "aktuell",
+  "connected": "verbunden",
+  "away": "weg",
+  "problem": "Syncthing hat ein Problem",
+  "problemText": "Ordner {name} meldet einen Fehler"
+}

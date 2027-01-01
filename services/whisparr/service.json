@@ -4,5 +4,6 @@
   "color": "#f39fcb",
   "images": [
     "whisparr"
-  ]
+  ],
+  "port": 6969
 }

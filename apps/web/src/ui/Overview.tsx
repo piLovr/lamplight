@@ -10,6 +10,7 @@ import { Editor } from './Editor.tsx';
 import { AttentionCards, headline, LEVEL_COLOR, useAttention } from './Attention.tsx';
 import { WidgetCard } from './WidgetCard.tsx';
 import { WidgetSettings } from './WidgetSettings.tsx';
+import { Welcome } from './Welcome.tsx';
 import { shown as instances } from '../widgets.ts';
 
 interface Props {
@@ -51,6 +52,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
         ...(c.state === 'running' ? [act('restart'), act('stop', true)] : [act('start')]),
         { label: t('widget.show'), run: () => onShow(c.key) },
         { label: t('tasks.editOne'), run: () => setEdited(c.key) },
+        ...(state.containerPage && c.id ? [{ label: t('portainer.edit'), run: () => void window.open(address(state.containerPage!.replace('{id}', c.id), location.hostname), '_blank', 'noopener') }] : []),
       ] : []),
     ];
   };
@@ -186,6 +188,7 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
         {look.text === 'full' && (editing || state.headsub) && <p className="mu">{editing ? t('edit.hint') : say(state.headsub)}</p>}
       </div>
 
+      {!settings.welcomed && <Welcome containers={containers} machines={state.machines ?? []} onClose={() => onChange({ ...settings, welcomed: true })} />}
       {attention.cards && <AttentionCards items={state.attention} onAction={onAction} />}
 
       {editing && hidden.length > 0 && (

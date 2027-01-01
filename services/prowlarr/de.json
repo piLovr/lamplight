@@ -1,0 +1,10 @@
+{
+  "url": "Adresse",
+  "apiKey": "API-Schlüssel",
+  "help": "Den API-Schlüssel findest du in Prowlarr unter Settings, General, Security. Die Adresse ist die aus dem Browser, etwa http://192.0.2.10:9696.",
+  "indexers": "Indexer",
+  "of": "von {total} Indexern laufen",
+  "failing": "gestört",
+  "fine": "gut",
+  "problem": "Prowlarr braucht einen Blick"
+}

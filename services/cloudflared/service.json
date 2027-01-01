@@ -4,5 +4,6 @@
   "color": "#ffb27a",
   "images": [
     "cloudflared"
-  ]
+  ],
+  "port": 2000
 }

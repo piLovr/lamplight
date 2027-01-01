@@ -1,0 +1,11 @@
+{
+  "url": "Address",
+  "user": "Administrator",
+  "password": "App password",
+  "help": "1. Sign in to Nextcloud as an administrator, open Settings, Security, and create an app password.\n2. Nextcloud only answers under names it trusts. Add the name or address you enter here to trusted_domains in its config.php.\n3. The app Monitoring (serverinfo) must be enabled, which it is by default.",
+  "server": "Server",
+  "active": "active in the last 5 minutes",
+  "users": "Users",
+  "files": "Files",
+  "free": "Free space"
+}
