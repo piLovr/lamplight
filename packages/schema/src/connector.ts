@@ -16,6 +16,8 @@ export interface Request {
   headers?: Record<string, string>;
   /** Sent as JSON, a string as it is. */
   body?: unknown;
+  /** Another port on the same host, for a device that answers on two. */
+  port?: number;
   /** Follow redirects. Never with a key in the headers. */
   follow?: boolean;
 }

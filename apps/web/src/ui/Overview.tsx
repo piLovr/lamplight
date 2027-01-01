@@ -1,7 +1,7 @@
 import type { ContainerAction, Layout, Look, Settings, Size, State, Widget } from '@lamplight/schema';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { columns, dragged, GAP, layoutFor, move, resize, ROW, solve } from '../grid.ts';
+import { columns, dragged, GAP, layoutFor, lift, move, resize, ROW, solve } from '../grid.ts';
 import type { Sizes } from '../grid.ts';
 import { say, t } from '../i18n.ts';
 import type { Changes } from '../api.ts';
@@ -86,6 +86,11 @@ export function Overview({ state, settings, onChange, onAction, icons, onContain
     for (const w of widgets) {
       if (w.level && shown.sizes[w.id] === 's' && w.sizes.includes('w')) shown = resize(shown.layout, shown.sizes, w.id, 'w', cols, keep);
     }
+  }
+  // While arranging, the saved places show, so that moving them means something.
+  if (look.activeFirst && !editing) {
+    const busy = new Set(widgets.filter((w) => w.active || w.level === 'error').map((w) => w.id));
+    shown = { ...shown, layout: lift(shown.layout, shown.sizes, cols, keep, busy) };
   }
   const { pos, rows } = solve(shown.layout, shown.sizes, cols);
   const cell = (width - (cols - 1) * GAP) / cols;

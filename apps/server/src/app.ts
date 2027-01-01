@@ -56,7 +56,7 @@ const layout = {
 const look = {
   theme: pick('dark', 'light'), surface: pick('solid', 'glass'), wallpaper: pick('none', 'ridge', 'tide', 'shapes', 'own'),
   color: pick('active', 'service', 'full', 'none'), icons: pick('logo', 'plate', 'off'), text: pick('full', 'minimal'),
-  attention: pick('cards', 'bar', 'badges'), badges: { type: 'boolean' }, grow: { type: 'boolean' }, gaps: pick('fill', 'keep'), corners: pick(8, 16, 26),
+  attention: pick('cards', 'bar', 'badges'), badges: { type: 'boolean' }, grow: { type: 'boolean' }, gaps: pick('fill', 'keep'), activeFirst: { type: 'boolean' }, corners: pick(8, 16, 26),
 };
 const text = (maxLength: number) => ({ type: ['string', 'null'], maxLength });
 const overridesSchema = {

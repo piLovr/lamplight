@@ -110,12 +110,14 @@ export interface Look {
   badges: boolean;
   grow: boolean;
   gaps: 'fill' | 'keep';
+  /** Widgets that do something right now, or fail, move to the top. */
+  activeFirst: boolean;
   corners: 8 | 16 | 26;
 }
 
 export const DEFAULT_LOOK: Look = {
   theme: 'dark', surface: 'solid', wallpaper: 'none', color: 'active', icons: 'logo',
-  text: 'full', attention: 'cards', badges: true, grow: false, gaps: 'fill', corners: 16,
+  text: 'full', attention: 'cards', badges: true, grow: false, gaps: 'fill', activeFirst: false, corners: 16,
 };
 
 export interface Layout {

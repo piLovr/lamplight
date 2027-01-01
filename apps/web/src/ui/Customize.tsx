@@ -16,7 +16,7 @@ const PRESETS: [string, Partial<Look>, string[]][] = [
 
 // A preset leaves alone what is a matter of habit rather than looks.
 const fromPreset = (look: Look, preset: Partial<Look>): Look => ({
-  ...DEFAULT_LOOK, icons: look.icons, grow: look.grow, gaps: look.gaps, ...preset,
+  ...DEFAULT_LOOK, icons: look.icons, grow: look.grow, gaps: look.gaps, activeFirst: look.activeFirst, ...preset,
 });
 
 /** The look as text: copy it, hand it to an AI, or paste one in. */
@@ -123,6 +123,7 @@ export function Customize({ settings, onChange, onClose }: { settings: Settings;
         {group('badges', [true, false])}
         {group('grow', [false, true], t('hint.grow'))}
         {group('gaps', ['fill', 'keep'], t(`hint.gaps.${look.gaps}`))}
+        {group('activeFirst', [false, true], t('hint.activeFirst'))}
         {group('corners', [8, 16, 26])}
         <ThemeFile look={look} onChange={set} />
       </div>

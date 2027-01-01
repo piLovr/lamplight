@@ -73,7 +73,9 @@ export function context(
     let res: Response;
     try {
       // Without a path the address is meant exactly as it was typed.
-      res = await request(path ? fields.url!.replace(/\/+$/, '') + path : fields.url!, {
+      let url = path ? fields.url!.replace(/\/+$/, '') + path : fields.url!;
+      if (options.port) url = Object.assign(new URL(url), { port: String(options.port) }).href;
+      res = await request(url, {
         method: options.method ?? 'GET',
         headers: { ...(json ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
         ...(options.body === undefined ? {} : { body: json ? JSON.stringify(options.body) : (options.body as string) }),

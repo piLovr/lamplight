@@ -1,4 +1,69 @@
 {
   "/igdupnp/control/WANCommonIFC1": "<s:Envelope><s:Body><NewByteSendRate>125000</NewByteSendRate><NewByteReceiveRate>5000000</NewByteReceiveRate></s:Body></s:Envelope>",
-  "/igdupnp/control/WANIPConn1": "<s:Envelope><s:Body><NewConnectionStatus>Connected</NewConnectionStatus></s:Body></s:Envelope>"
+  "/igdupnp/control/WANIPConn1": "<s:Envelope><s:Body><NewConnectionStatus>Connected</NewConnectionStatus></s:Body></s:Envelope>",
+  "/login_sid.lua": "<SessionInfo><SID>1234567890abcdef</SID><Challenge>2$10000$5A1711$2000$5A1722</Challenge><BlockTime>0</BlockTime></SessionInfo>",
+  "/api/v0/monitor/online/0": {
+    "devices": [
+      {
+        "landeviceUid": "",
+        "type": "other",
+        "upstream": [
+          0,
+          0
+        ],
+        "downstream": [
+          0,
+          0
+        ]
+      },
+      {
+        "landeviceUid": "landevice2",
+        "type": "device",
+        "upstream": [
+          0,
+          0
+        ],
+        "downstream": [
+          125000,
+          0
+        ]
+      },
+      {
+        "landeviceUid": "landevice1",
+        "type": "device",
+        "upstream": [
+          125000,
+          125000
+        ],
+        "downstream": [
+          250000,
+          250000
+        ]
+      },
+      {
+        "landeviceUid": "",
+        "type": "own",
+        "upstream": [
+          0,
+          0
+        ],
+        "downstream": [
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "/api/v0/generic/landevice": {
+    "landevice": [
+      {
+        "UID": "landevice1",
+        "name": "laptop"
+      },
+      {
+        "UID": "landevice2",
+        "name": "television"
+      }
+    ]
+  }
 }

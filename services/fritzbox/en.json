@@ -1,5 +1,5 @@
 {
-  "url": "Address, for example http://fritz.box:49000",
+  "url": "Address, for example http://fritz.box",
   "traffic": "Traffic",
   "rates": "Mbit/s down, {up} up",
   "since": "earlier",
@@ -9,5 +9,14 @@
   "received": "received",
   "sent": "Sent",
   "connected": "Connected for",
-  "hours": "{count} h"
+  "hours": "{count} h",
+  "user": "FRITZ!Box user (only for usage per device)",
+  "password": "Password of that user",
+  "devices": "Devices",
+  "average": "Mbit/s, average of the last 10 minutes",
+  "both": "{down} down, {up} up",
+  "box": "The FRITZ!Box itself",
+  "rest": "All other devices",
+  "noLogin": "No usage per device",
+  "noLoginText": "Check user, password and the user's permissions"
 }

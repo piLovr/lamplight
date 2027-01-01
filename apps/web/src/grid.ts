@@ -212,3 +212,20 @@ export function layoutFor(
   }
   return tidy(layout, sizes, cols);
 }
+
+/**
+ * The layout with the wanted widgets on top, for showing only. Filling up
+ * closes ranks; leaving free keeps the others' places below the lifted ones.
+ */
+export function lift(layout: Layout, sizes: Sizes, cols: Cols, keep: boolean, wanted: ReadonlySet<string>): Layout {
+  if (!wanted.size) return layout;
+  const { pos } = solve(layout, sizes, cols);
+  const order = Object.keys(pos).sort((a, b) => pos[a]!.y - pos[b]!.y || pos[a]!.x - pos[b]!.x);
+  const first = order.filter((id) => wanted.has(id));
+  const rest = order.filter((id) => !wanted.has(id));
+  if (!keep) return arrange([...first, ...rest], sizes, cols);
+  const top = arrange(first, sizes, cols, true);
+  const below = solve(top, sizes, cols).rows;
+  for (const id of rest) top.big[id] = { x: pos[id]!.x, y: pos[id]!.y + below };
+  return tidy(top, sizes, cols);
+}
