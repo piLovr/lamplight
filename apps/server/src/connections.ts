@@ -112,10 +112,12 @@ interface Extras {
   kept?: Record<string, unknown>;
   /** Titles of the containers that use this service's network. */
   behind?: string[];
+  /** Ids a person took off the Home page. */
+  hidden?: string[];
 }
 
 export function context(
-  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(), talk: Dial = dial, socket: Open = open, { kept = {}, behind = [] }: Extras = {},
+  service: string, fields: Record<string, string>, memory: Record<string, unknown>, request: Fetch = realFetch, now = Date.now(), talk: Dial = dial, socket: Open = open, { kept = {}, behind = [], hidden = [] }: Extras = {},
 ): Context {
   const ask = async (path: string, options: Request = {}) => {
     const json = options.body !== undefined && typeof options.body !== 'string';
@@ -138,7 +140,7 @@ export function context(
   };
   const text = async (path: string, options?: Request) => (await ask(path, options)).text();
   return {
-    fields, memory, kept, behind, now, text, talk, socket,
+    fields, memory, kept, behind, hidden, now, text, talk, socket,
     reach: (host) => reach(host, request),
     signIn: async (path, form) => {
       let res: Response;
@@ -356,7 +358,7 @@ export class Connections {
   #context(saved: Saved, now: number): Context {
     const cache = this.#entry(saved.id);
     const fields = this.#open(saved.sealed);
-    return context(saved.service, fields, cache.memory, this.#fetch, now, undefined, undefined, { kept: cache.kept, behind: this.behind(fields.url) });
+    return context(saved.service, fields, cache.memory, this.#fetch, now, undefined, undefined, { kept: cache.kept, behind: this.behind(fields.url), hidden: this.#store.get<string[]>('home.hidden') ?? [] });
   }
 
   #entry(id: string): Cache {
@@ -472,6 +474,15 @@ export class Connections {
     } catch (error) {
       return { connected: true, error: reason(error), rooms: [], scenes: [] };
     }
+  }
+
+  /** What the Home page hides has changed: the widget follows at once instead of with its next round. */
+  async rehide(): Promise<void> {
+    const found = this.#homeService();
+    if (!found) return;
+    // A round under way still has the old choice.
+    await this.#entry(found.saved.id).busy;
+    await this.#poll(found.saved, Date.now());
   }
 
   /** Switches something the Home page was offered. */

@@ -1,5 +1,5 @@
 import type { ServiceList } from '@lamplight/schema';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ApiError } from '../api.ts';
 import { addStrings, t } from '../i18n.ts';
@@ -15,6 +15,9 @@ interface Props {
 export function ConnectForm({ service, prefill, onDone }: Props) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  // Once, when it opens: the page is drawn anew with every reading, and must stay where it was scrolled to.
+  useEffect(() => form.current?.scrollIntoView({ block: 'nearest' }), []);
   addStrings(service.id, service.strings, service.german);
   const label = (key: string) => {
     const full = `svc.${service.id}.${key}`;
@@ -39,7 +42,7 @@ export function ConnectForm({ service, prefill, onDone }: Props) {
   };
 
   return (
-    <form ref={(form) => form?.scrollIntoView({ block: 'nearest' })} className="connect" onSubmit={submit}>
+    <form ref={form} className="connect" onSubmit={submit}>
       <label>
         <span className="label">{t('services.name')} ({t('services.optional')})</span>
         <input className="fld" name="name" maxLength={80} placeholder={service.name} defaultValue={prefill?.name} />

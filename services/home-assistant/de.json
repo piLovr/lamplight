@@ -7,5 +7,6 @@
   "turnOn": "Einschalten",
   "turnOff": "Ausschalten",
   "off": "aus",
-  "humidity": "{name}, {percent} % Luftfeuchte"
+  "humidity": "{name}, {percent} % Luftfeuchte",
+  "allHidden": "Auf der Zuhause-Seite sind alle Schalter ausgeblendet"
 }

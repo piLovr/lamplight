@@ -64,6 +64,8 @@ export interface Context {
   reach(host: string): Promise<number | undefined>;
   /** Titles of the containers that use this service's network, such as a VPN's. */
   behind: string[];
+  /** Ids a person took off the Home page. */
+  hidden: string[];
   now: number;
 }
 

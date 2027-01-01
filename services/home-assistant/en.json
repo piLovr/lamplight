@@ -7,5 +7,6 @@
   "turnOn": "Turn on",
   "turnOff": "Turn off",
   "off": "off",
-  "humidity": "{name}, {percent}% humidity"
+  "humidity": "{name}, {percent}% humidity",
+  "allHidden": "Every switch is hidden on the Home page"
 }

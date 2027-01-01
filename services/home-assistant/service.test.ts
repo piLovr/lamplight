@@ -30,3 +30,18 @@ test('home assistant: rooms, scenes and a garage that is only shown', async () =
   await assert.rejects(connector.control!(context, 'lock.door'));
   assert.equal(asked.some((a) => a.path === '/api/services/scene/turn_on'), true);
 });
+
+test('home assistant: what the Home page hides is not in the widget either', async () => {
+  const { context, connector } = await poll(import.meta.url, { url: 'http://service', token: 'token' });
+  const list = async (hidden: string[]) => {
+    const body = (await connector.poll({ ...context, hidden })).views[0]!.body;
+    assert.ok(body.type === 'list');
+    return body;
+  };
+  assert.deepEqual((await list(['switch.fan'])).rows.map((r) => r.title), ['Kitchen']);
+  // Even if it was asked for by name.
+  const named = { ...context, fields: { ...context.fields, entities: 'switch.fan, light.kitchen' }, hidden: ['switch.fan'] };
+  const body = (await connector.poll(named)).views[0]!.body;
+  assert.deepEqual(body.type === 'list' && body.rows.map((r) => r.title), ['Kitchen']);
+  assert.deepEqual((await list(['switch.fan', 'light.kitchen'])).rows, []);
+});

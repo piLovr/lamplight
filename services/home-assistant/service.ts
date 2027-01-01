@@ -73,9 +73,12 @@ export const connector: Connector = {
   fields: [{ id: 'url' }, { id: 'token', secret: true }, { id: 'entities', optional: true }],
   size: 'w',
   sizes: ['s', 'w', 'l', 'x'],
-  async poll({ json, fields, t }) {
-    const states = await json<any[]>('/api/states', { headers: { Authorization: `Bearer ${fields.token}` } });
+  async poll({ json, fields, t, hidden }) {
+    const every = await json<any[]>('/api/states', { headers: { Authorization: `Bearer ${fields.token}` } });
     const chosen = (fields.entities ?? '').split(/[\s,]+/).filter(Boolean);
+    // The Home page decides what there is to see; the widget picks from that.
+    const off = new Set(hidden);
+    const states = every.filter((s) => !off.has(s.entity_id));
     const all = states.filter((s) => SWITCHABLE.test(s.entity_id));
     // Without a choice: what is on comes first.
     const shown = chosen.length
@@ -91,7 +94,7 @@ export const connector: Connector = {
           type: 'list', choose: true,
           ...(climate
             ? { number: climate.value, unit: climate.unit, sub: climate.humidity ? t('humidity', { name: climate.name, percent: climate.humidity }) : climate.name }
-            : { number: on, unit: t('on') }),
+            : { number: on, unit: t('on'), ...(!all.length && off.size ? { sub: t('allHidden') } : {}) }),
           rows: shown.map((s) => ({
             title: s.attributes?.friendly_name ?? s.entity_id,
             value: t(s.state === 'on' ? 'on' : 'off'),

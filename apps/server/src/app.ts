@@ -564,6 +564,7 @@ export async function buildApp({ store, demo, services, keyFile, icons = {}, tok
     '/api/home/hidden', { schema: { body: { type: 'object', additionalProperties: false, required: ['hidden'], properties: { hidden: { type: 'array', maxItems: 5000, items: word(255) } } } } },
     async (req) => {
       store.set('home.hidden', req.body.hidden);
+      if (!demo) void connections.rehide();
       return { ok: true };
     },
   );

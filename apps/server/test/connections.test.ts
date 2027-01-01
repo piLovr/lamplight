@@ -82,3 +82,18 @@ test('several calendars become one widget, each with its name', async () => {
   assert.ok(body.type === 'calendar');
   assert.deepEqual(body.events.map((e) => [e.title, e.source]).sort(), [['Dentist', 'Private'], ['Lecture', 'Work']]);
 });
+
+test('hiding something on the Home page takes it off the widget at once', async () => {
+  const store = new Store(':memory:');
+  const states = ['light.desk', 'light.shelf'].map((entity_id) => ({ entity_id, state: 'on', attributes: { friendly_name: entity_id } }));
+  const all = new Connections(store, connectors, secretKey(), async () => new Response(JSON.stringify(states)));
+  await all.add('home-assistant', '', { url: 'http://home:8123', token: 'x' });
+  const titles = () => {
+    const body = all.state(Date.now()).widgets[0]!.views[0]!.body;
+    return body.type === 'list' && body.rows.map((r) => r.title);
+  };
+  assert.deepEqual(titles(), ['light.desk', 'light.shelf']);
+  store.set('home.hidden', ['light.shelf']);
+  await all.rehide();
+  assert.deepEqual(titles(), ['light.desk']);
+});

@@ -30,7 +30,9 @@ export function WidgetSettings({ widget, library, size, sites, settings, onChang
   // Single rows or calendars that can be left out.
   const parts = [...new Set(widget.all.flatMap(({ body: b }) => (b.type === 'list' && b.choose ? b.rows.map((r) => say(r.title)) : b.type === 'calendar' ? b.events.flatMap((e) => e.source ?? []) : [])))];
   const without = pref.without ?? [];
-  const entries = [...new Set([...parts, ...without])].slice(0, 60);
+  // A calendar without events right now can still be brought back; a row that is gone cannot.
+  const rows = widget.all.some(({ body: b }) => b.type === 'list' && b.choose);
+  const entries = [...new Set(rows ? parts : [...parts, ...without])].slice(0, 60);
   const copy = settings.copies?.some((c) => c.id === widget.id);
 
   return (
