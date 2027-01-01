@@ -336,7 +336,8 @@ export class Connections {
       connected: this.#saved().map((c) => {
         // An address that is itself a password, such as a calendar link, stays here.
         const secret = this.#connectors.get(c.service)?.connector.fields.some((f) => f.id === 'url' && f.secret);
-        return { id: c.id, service: c.service, name: c.name, address: secret ? undefined : page(this.#open(c.sealed).url), error: this.#cache.get(c.id)?.error, refresh: c.refresh ?? REFRESH.usual };
+        const named = this.#connectors.get(c.service)?.connector.fields.some((f) => f.id === 'host' && !f.secret);
+        return { id: c.id, service: c.service, name: c.name, ...(named ? { host: this.#open(c.sealed).host } : {}), address: secret ? undefined : page(this.#open(c.sealed).url), error: this.#cache.get(c.id)?.error, refresh: c.refresh ?? REFRESH.usual };
       }),
     };
   }

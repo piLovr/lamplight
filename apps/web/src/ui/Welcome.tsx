@@ -4,6 +4,7 @@ import { api } from '../api.ts';
 import { found, places } from '../found.ts';
 import type { Found } from '../found.ts';
 import { count, t } from '../i18n.ts';
+import { origin } from '../origin.ts';
 import { Icon } from './Icon.tsx';
 
 /** The first start: what was found by itself, before anything is connected. Tap away what you do not want. */
@@ -22,7 +23,7 @@ export function Welcome({ containers, machines, onClose }: { containers: Contain
 
   const start = async () => {
     setBusy(true);
-    for (const f of chosen.filter(easy)) await api.connect(f.service, f.name, { [where(f)]: f.address }).catch(() => {});
+    for (const f of chosen.filter(easy)) await api.connect(f.service, f.as, { [where(f)]: f.address }).catch(() => {});
     onClose();
     if (chosen.some((f) => !easy(f))) location.hash = 'services';
   };
@@ -48,7 +49,7 @@ export function Welcome({ containers, machines, onClose }: { containers: Contain
               onClick={() => { const next = new Set(without); if (on) next.add(f.key); else next.delete(f.key); setWithout(next); }}
             >
               <Icon name={f.name} logo={service(f).logo} mode="logo" />
-              <span><strong className="el">{f.name}</strong><span className="mu sm">{t(easy(f) ? 'welcome.easy' : 'welcome.key')}</span></span>
+              <span><strong className="el">{f.name}</strong>{f.box && <span className="mu sm el">{origin({ stack: f.stack ?? '', name: f.box })}</span>}<span className="mu sm">{t(easy(f) ? 'welcome.easy' : 'welcome.key')}</span></span>
             </button>
           );
         })}

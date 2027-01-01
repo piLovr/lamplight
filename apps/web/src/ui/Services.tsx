@@ -42,7 +42,7 @@ export function Services({ containers, machines, hostName, look, onLook, again }
   const beside = outside(answering, containers, machines, list);
   const here = [...found(places(containers, machines), list), ...beside];
   const known = here.find((f) => f.key === from?.key && f.service === chosen) ?? (from?.key ? undefined : here.find((f) => f.service === chosen));
-  const prefill = known ?? (from?.address ? { key: from.key, address: from.address, name: undefined } : undefined);
+  const prefill = known ? { ...known, name: known.as } : (from?.address ? { key: from.key, address: from.address, name: undefined } : undefined);
   const open = (serviceId: string, key?: string, address?: string) => {
     setChosen(serviceId);
     setFrom({ key, address });

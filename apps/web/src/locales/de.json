@@ -688,5 +688,7 @@
   "calendar.subscribe": "Kalender abonnieren",
   "calendar.hint": "Radicale, Sonarr und Radarr erscheinen hier von selbst, sobald sie verbunden sind. Ein Abo beendest du auf der Seite „Dienste“.",
   "widget.restHint": "Was du weglässt, zählt unter „Alle anderen Geräte“ mit. So stimmt die Summe weiterhin.",
-  "demo.rest": "Alle anderen Geräte"
+  "demo.rest": "Alle anderen Geräte",
+  "found.stack": "Stack {stack} · {name}",
+  "found.alone": "Container {name}, kein Stack"
 }

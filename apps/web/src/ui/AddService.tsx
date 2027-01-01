@@ -123,9 +123,9 @@ export function AddService({ containers, machines, removed, onRestore, optional,
               <div className="mu">{t('services.found')}</div>
               <div className="services">
                 {here.map((f) => (
-                  <button key={f.key} onClick={() => pick({ service: f.service, address: f.address, name: f.name })}>
+                  <button key={f.key} onClick={() => pick({ service: f.service, address: f.address, name: f.as })}>
                     <Icon name={f.name} logo={logo(f.service)} mode="logo" />
-                    <span className="with-port"><span className="el">{f.name}</span><span className="mu sm">{/:(\d+)$/.test(f.address) ? t('add.port', { port: /:(\d+)$/.exec(f.address)![1]! }) : t('add.noPort')}</span></span>
+                    <span className="with-port"><span className="el">{f.name}</span><span className="mu sm el">{f.box && `${f.stack || f.box} · `}{/:(\d+)$/.test(f.address) ? t('add.port', { port: /:(\d+)$/.exec(f.address)![1]! }) : t('add.noPort')}</span></span>
                   </button>
                 ))}
               </div>

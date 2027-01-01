@@ -688,5 +688,7 @@
   "calendar.subscribe": "Subscribe to a calendar",
   "calendar.hint": "Radicale, Sonarr and Radarr appear here by themselves once they are connected. A subscription is ended on the Services page.",
   "widget.restHint": "What you leave out is counted under “All other devices”, so the total stays right.",
-  "demo.rest": "All other devices"
+  "demo.rest": "All other devices",
+  "found.stack": "Stack {stack} · {name}",
+  "found.alone": "Container {name}, no stack"
 }

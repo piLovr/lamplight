@@ -342,7 +342,8 @@ export interface ServiceList {
     german?: Record<string, string>;
   }[];
   /** `refresh` is how often it is asked while someone looks, in milliseconds. */
-  connected: { id: string; service: string; name: string; address?: string; error?: string; refresh: number }[];
+  /** `host` is where a service without a web address answers, such as a database. */
+  connected: { id: string; service: string; name: string; address?: string; host?: string; error?: string; refresh: number }[];
 }
 
 /** A usual port that answers on a machine. */
